@@ -1,0 +1,379 @@
+import { prisma } from '@/lib/prisma';
+import Link from 'next/link';
+import { 
+  Bus, 
+  QrCode, 
+  Users, 
+  Smartphone, 
+  ShieldCheck, 
+  CheckCircle2, 
+  AlertTriangle, 
+  Radio, 
+  BellRing,
+  ArrowRight
+} from 'lucide-react';
+
+export const dynamic = 'force-dynamic';
+
+export default async function HomePage() {
+  const school = await prisma.school.findFirst({
+    where: { id: 'juja-prep-academy' },
+    include: {
+      buses: {
+        include: {
+          students: true,
+          trips: {
+            where: { status: 'ACTIVE' },
+            include: {
+              scanLogs: {
+                include: {
+                  student: true,
+                },
+                orderBy: { scannedAt: 'desc' },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const allStudents = await prisma.student.findMany({
+    take: 10,
+    orderBy: { admNumber: 'asc' },
+  });
+
+  const totalStudents = await prisma.student.count();
+  const totalBuses = await prisma.bus.count();
+  const activeTripsCount = await prisma.trip.count({ where: { status: 'ACTIVE' } });
+  const totalScans = await prisma.scanLog.count();
+
+  return (
+    <main className="min-h-screen bg-slate-900 text-slate-100 p-4 md:p-8">
+      {/* Top Banner */}
+      <header className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-8 border-b border-slate-800">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="bg-amber-400 text-slate-950 p-2.5 rounded-xl font-black text-xl flex items-center justify-center shadow-lg shadow-amber-400/20">
+              <Bus className="w-7 h-7" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white">
+                  ShuleRide <span className="text-amber-400">Kenya</span>
+                </h1>
+                <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs px-2.5 py-0.5 rounded-full font-semibold">
+                  Multi-Tenant Live
+                </span>
+              </div>
+              <p className="text-slate-400 text-sm">
+                School Transport Logistics & Student QR/NFC Boarding Tracker
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 bg-slate-800/80 border border-slate-700/60 rounded-xl px-4 py-2.5">
+          <div className="w-3 h-3 rounded-full bg-emerald-400 animate-ping" />
+          <div className="text-xs">
+            <p className="text-slate-400">Active Tenant</p>
+            <p className="font-bold text-white text-sm">{school?.name || 'Juja Preparatory Academy'}</p>
+          </div>
+          <div className="border-l border-slate-700 pl-3 ml-2">
+            <p className="text-slate-400 text-[10px]">SMS Credits</p>
+            <p className="font-mono font-bold text-amber-400 text-sm">{school?.smsBalance ?? 0}</p>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-7xl mx-auto py-8 space-y-8">
+        {/* Metric Cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-sm">
+            <div className="flex justify-between items-start mb-2">
+              <p className="text-slate-400 text-xs uppercase font-medium">Buses Active</p>
+              <Bus className="w-5 h-5 text-amber-400" />
+            </div>
+            <p className="text-3xl font-black text-white">{totalBuses}</p>
+            <p className="text-xs text-slate-400 mt-1">KDD 450Y & KCT 892M</p>
+          </div>
+
+          <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-sm">
+            <div className="flex justify-between items-start mb-2">
+              <p className="text-slate-400 text-xs uppercase font-medium">Rostered Students</p>
+              <Users className="w-5 h-5 text-blue-400" />
+            </div>
+            <p className="text-3xl font-black text-white">{totalStudents}</p>
+            <p className="text-xs text-slate-400 mt-1">10 seeded with QR tokens</p>
+          </div>
+
+          <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-sm">
+            <div className="flex justify-between items-start mb-2">
+              <p className="text-slate-400 text-xs uppercase font-medium">Active Trips</p>
+              <Radio className="w-5 h-5 text-emerald-400 animate-pulse" />
+            </div>
+            <p className="text-3xl font-black text-emerald-400">{activeTripsCount}</p>
+            <p className="text-xs text-emerald-300/80 mt-1">Morning Pick-up ongoing</p>
+          </div>
+
+          <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-sm">
+            <div className="flex justify-between items-start mb-2">
+              <p className="text-slate-400 text-xs uppercase font-medium">Total Scan Events</p>
+              <CheckCircle2 className="w-5 h-5 text-amber-400" />
+            </div>
+            <p className="text-3xl font-black text-white">{totalScans}</p>
+            <p className="text-xs text-slate-400 mt-1">Automated SMS dispatched</p>
+          </div>
+        </div>
+
+        {/* 3 Core Interfaces Navigation */}
+        <section className="space-y-4">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2">
+            <span>Core Interfaces Architecture</span>
+            <span className="text-xs font-normal text-slate-400 bg-slate-800 px-2.5 py-1 rounded-md">
+              Step 1 Foundation Complete
+            </span>
+          </h2>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            {/* Interface 1: School Admin Dashboard */}
+            <Link
+              href="/admin/dashboard"
+              className="bg-gradient-to-br from-slate-800/90 to-slate-850/90 border border-slate-700/80 rounded-2xl p-6 flex flex-col justify-between hover:border-blue-400 hover:scale-[1.01] transition shadow-lg shadow-blue-500/5 group"
+            >
+              <div className="space-y-4">
+                <div className="w-12 h-12 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold">
+                  <ShieldCheck className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-white group-hover:text-blue-400 transition">
+                    1. School Admin Dashboard
+                  </h3>
+                  <p className="text-slate-400 text-sm mt-1">
+                    Manage buses, assign routes, monitor live trip telemetry, fee arrears, and 3-strike forgotten card alerts with printable Smart Bag Tags.
+                  </p>
+                </div>
+                <div className="space-y-1.5 text-xs text-slate-300">
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+                    <span>3-Strike Forgotten Tag Alert & KES 200 fee billing</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+                    <span>Verification method tracking (QR vs Manual)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-slate-700/60 flex items-center justify-between text-blue-400 font-semibold text-sm">
+                <span>Open Admin Console (/admin/dashboard)</span>
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
+              </div>
+            </Link>
+
+            {/* Interface 2: Bus Assistant Scanner App */}
+            <Link
+              href="/scanner"
+              className="bg-gradient-to-br from-amber-950/30 via-slate-800/90 to-slate-850/90 border-2 border-amber-500/50 rounded-2xl p-6 flex flex-col justify-between hover:border-amber-400 hover:scale-[1.01] transition shadow-lg shadow-amber-500/5 group"
+            >
+              <div className="space-y-4">
+                <div className="w-12 h-12 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-bold shadow-md">
+                  <Smartphone className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-lg font-bold text-white group-hover:text-amber-400 transition">
+                      2. Bus Assistant PWA App
+                    </h3>
+                    <span className="bg-amber-400/20 text-amber-300 text-[10px] px-2 py-0.5 rounded font-bold uppercase">
+                      Offline-First
+                    </span>
+                  </div>
+                  <p className="text-slate-400 text-sm mt-1">
+                    Designed for conductor Android phones in bright sunlight. Camera QR scanner, Dexie IndexedDB caching, and zero-connectivity sync queue.
+                  </p>
+                </div>
+                <div className="space-y-1.5 text-xs text-slate-300">
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                    <span>Continuous camera scanning with audio beep</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                    <span>Offline roster & queue via <code>dexie</code></span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-slate-700/60 flex items-center justify-between text-amber-400 font-bold text-sm">
+                <span>Launch Scanner PWA (/scanner)</span>
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
+              </div>
+            </Link>
+
+            {/* Interface 3: Parent SMS Notification Engine */}
+            <div className="bg-gradient-to-br from-emerald-950/30 via-slate-800/90 to-slate-850/90 border border-emerald-500/30 rounded-2xl p-6 flex flex-col justify-between hover:border-emerald-400 transition">
+              <div className="space-y-4">
+                <div className="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
+                  <BellRing className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-white">3. Parent Notification Engine</h3>
+                  <p className="text-slate-400 text-sm mt-1">
+                    Instant automated SMS/WhatsApp alerts to Kenyan parent mobile numbers (+2547... and +2541...) upon boarding and alighting.
+                  </p>
+                </div>
+                <div className="space-y-1.5 text-xs text-slate-300">
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    <span>E.164 Kenyan phone formatting (+254)</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    <span>GPS geostamp: Ruiru, Toll, Bypass</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-slate-700/60 flex items-center justify-between text-emerald-400 font-semibold text-sm">
+                <span>Backend Dispatch Engine</span>
+                <ArrowRight className="w-4 h-4" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Live Seeded Students Table */}
+        <section className="bg-slate-800/50 border border-slate-700/60 rounded-2xl p-6 backdrop-blur-sm space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <Users className="w-5 h-5 text-amber-400" />
+                Seeded Student Roster & Transport Fee Status
+              </h2>
+              <p className="text-slate-400 text-xs">
+                Multi-tenant records initialized for Juja Preparatory Academy
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-400 font-bold border border-emerald-500/30">
+                PAID
+              </span>
+              <span className="px-2.5 py-1 rounded bg-amber-500/20 text-amber-400 font-bold border border-amber-500/30">
+                PARTIAL
+              </span>
+              <span className="px-2.5 py-1 rounded bg-rose-500/20 text-rose-400 font-bold border border-rose-500/30">
+                ARREARS
+              </span>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm text-slate-300">
+              <thead className="bg-slate-900/60 text-xs uppercase text-slate-400 border-b border-slate-700/80">
+                <tr>
+                  <th className="px-4 py-3">Adm No.</th>
+                  <th className="px-4 py-3">Student Name</th>
+                  <th className="px-4 py-3">Grade</th>
+                  <th className="px-4 py-3">Parent & Kenyan Phone</th>
+                  <th className="px-4 py-3">QR Token</th>
+                  <th className="px-4 py-3">Fee Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-700/40 font-mono text-xs">
+                {allStudents.map((student) => {
+                  const feeBadge =
+                    student.transportFeeStatus === 'PAID'
+                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                      : student.transportFeeStatus === 'PARTIAL'
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                      : 'bg-rose-500/20 text-rose-300 border-rose-500/40 font-bold';
+
+                  return (
+                    <tr key={student.id} className="hover:bg-slate-750/50">
+                      <td className="px-4 py-3 font-bold text-amber-400">{student.admNumber}</td>
+                      <td className="px-4 py-3 font-sans font-medium text-white">{student.fullName}</td>
+                      <td className="px-4 py-3 font-sans text-slate-300">{student.grade}</td>
+                      <td className="px-4 py-3 font-sans">
+                        <span className="text-slate-200">{student.parentName}</span>
+                        <span className="block font-mono text-slate-400 text-[11px]">{student.parentPhone}</span>
+                      </td>
+                      <td className="px-4 py-3 text-slate-400">{student.qrToken}</td>
+                      <td className="px-4 py-3">
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-sans border ${feeBadge}`}>
+                          {student.transportFeeStatus}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Live Active Trip & Boarding Telemetry */}
+        {school?.buses?.[0]?.trips?.[0] && (
+          <section className="bg-slate-800/50 border border-slate-700/60 rounded-2xl p-6 backdrop-blur-sm space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+                  <h2 className="text-lg font-bold text-white">
+                    Live Active Trip Telemetry: {school.buses[0].plateNumber}
+                  </h2>
+                </div>
+                <p className="text-slate-400 text-xs mt-0.5">
+                  Route: {school.buses[0].routeName} • Conductor: {school.buses[0].assistantName} ({school.buses[0].assistantPhone})
+                </p>
+              </div>
+              <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-xs px-3 py-1 rounded-full font-bold">
+                TRIP TYPE: {school.buses[0].trips[0].tripType}
+              </span>
+            </div>
+
+            <div className="space-y-3 pt-2">
+              <h3 className="text-xs uppercase font-bold text-slate-400 tracking-wider">
+                Recent Boarding Scans & SMS Dispatch Logs:
+              </h3>
+              <div className="grid gap-2">
+                {school.buses[0].trips[0].scanLogs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="bg-slate-900/80 border border-slate-700/60 rounded-xl p-3 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
+                        ✓
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-white text-sm">{log.student.fullName}</span>
+                          <span className="text-slate-400 font-mono">({log.student.admNumber})</span>
+                          <span className="bg-blue-500/20 text-blue-300 px-1.5 py-0.5 rounded text-[10px]">
+                            {log.action}
+                          </span>
+                        </div>
+                        <p className="text-slate-400 font-mono text-[11px] mt-0.5">
+                          GPS: {log.gpsLat}, {log.gpsLng} • Time: {new Date(log.scannedAt).toLocaleTimeString()}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="bg-slate-800/80 border border-slate-700/40 px-3 py-1.5 rounded-lg text-slate-300 max-w-md">
+                      <div className="flex items-center justify-between text-[10px] text-slate-400 mb-0.5">
+                        <span className="text-emerald-400 font-semibold">SMS Status: {log.smsSentStatus}</span>
+                        <span>To: {log.student.parentPhone}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 truncate">{log.smsMessage}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}

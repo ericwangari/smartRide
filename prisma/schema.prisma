@@ -1,0 +1,107 @@
+// ShuleRide Prisma Schema
+// Multi-Tenant Kenyan School Transport & Student Boarding Tracker
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model School {
+  id            String    @id @default(cuid())
+  name          String
+  paybillNumber String?   @map("paybill_number")
+  smsBalance    Int       @default(500) @map("sms_balance")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  buses         Bus[]
+  students      Student[]
+  trips         Trip[]
+
+  @@map("schools")
+}
+
+model Bus {
+  id             String    @id @default(cuid())
+  schoolId       String    @map("school_id")
+  plateNumber    String    @map("plate_number")
+  routeName      String    @map("route_name")
+  capacity       Int       @default(30)
+  assistantName  String    @map("assistant_name")
+  assistantPhone String    @map("assistant_phone")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  school         School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  students       Student[]
+  trips          Trip[]
+
+  @@index([schoolId])
+  @@map("buses")
+}
+
+model Student {
+  id                 String    @id @default(cuid())
+  schoolId           String    @map("school_id")
+  busId              String?   @map("bus_id")
+  admNumber          String    @map("adm_number")
+  fullName           String    @map("full_name")
+  grade              String
+  pickupStage        String    @default("Stage 1: School Gate") @map("pickup_stage")
+  parentName         String    @map("parent_name")
+  parentPhone        String    @map("parent_phone")
+  qrToken            String    @unique @map("qr_token")
+  transportFeeStatus String    @default("PAID") @map("transport_fee_status") // 'PAID' | 'PARTIAL' | 'ARREARS'
+  photoUrl           String?   @map("photo_url")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  school             School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  bus                Bus?      @relation(fields: [busId], references: [id], onDelete: SetNull)
+  scanLogs           ScanLog[]
+
+  @@unique([schoolId, admNumber])
+  @@index([schoolId])
+  @@index([busId])
+  @@map("students")
+}
+
+model Trip {
+  id        String    @id @default(cuid())
+  schoolId  String    @map("school_id")
+  busId     String    @map("bus_id")
+  tripType  String    @map("trip_type") // 'MORNING_PICKUP' | 'MORNING_SCHOOL_ARRIVAL' | 'EVENING_BOARDING' | 'EVENING_DROPOFF'
+  status    String    @default("ACTIVE") // 'ACTIVE' | 'COMPLETED'
+  startedAt DateTime  @default(now()) @map("started_at")
+  endedAt   DateTime? @map("ended_at")
+
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  bus       Bus       @relation(fields: [busId], references: [id], onDelete: Cascade)
+  scanLogs  ScanLog[]
+
+  @@index([schoolId])
+  @@index([busId])
+  @@map("trips")
+}
+
+model ScanLog {
+  id                 String   @id @default(cuid())
+  tripId             String   @map("trip_id")
+  studentId          String   @map("student_id")
+  action             String   // 'BOARDED' | 'ALIGHTED'
+  verificationMethod String   @default("QR_SCAN") @map("verification_method") // 'QR_SCAN' | 'NFC_TAP' | 'MANUAL_ROSTER'
+  scannedAt          DateTime @default(now()) @map("scanned_at")
+  gpsLat             Float?   @map("gps_lat")
+  gpsLng             Float?   @map("gps_lng")
+  smsSentStatus      String   @default("PENDING") @map("sms_sent_status") // 'PENDING' | 'SENT' | 'FAILED'
+  smsMessage         String?  @map("sms_message")
+
+  trip               Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  student            Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+  @@index([studentId])
+  @@index([scannedAt])
+  @@map("scan_logs")
+}
