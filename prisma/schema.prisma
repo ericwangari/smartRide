@@ -1,4 +1,4 @@
-// ShuleRide Prisma Schema
+// ShuleRide Prisma Schema for Supabase & PostgreSQL
 // Multi-Tenant Kenyan School Transport & Student Boarding Tracker
 
 generator client {
@@ -6,8 +6,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model School {
