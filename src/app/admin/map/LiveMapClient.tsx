@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import TopNav from '@/components/layout/TopNav';
 import { ArrowLeft, Bus, MapPin, Navigation, Radio } from 'lucide-react';
 import { PICKUP_STAGE_COORDS, SCHOOL_LOCATION } from '@/lib/geo';
 
@@ -47,7 +48,9 @@ export default function LiveMapClient({
   );
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 md:p-6 max-w-[1600px] mx-auto space-y-4">
+    <div className="min-h-screen text-slate-100">
+      <TopNav schoolName={schoolName} />
+      <div className="p-4 md:p-6 max-w-[1600px] mx-auto space-y-4">
       {/* Header */}
       <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-4 border-b border-slate-800">
         <div className="flex items-center gap-3">
@@ -198,6 +201,7 @@ export default function LiveMapClient({
             </div>
           </div>
         </aside>
+      </div>
       </div>
     </div>
   );

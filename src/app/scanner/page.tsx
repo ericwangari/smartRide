@@ -593,28 +593,39 @@ export default function BusAssistantScannerPage() {
           </div>
         </div>
 
-        {/* Bus & Passenger counter */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-black text-amber-400 text-base">
-                {activeTrip.busPlate}
-              </span>
-              <span className="bg-slate-800 text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
-                {activeTrip.tripType === 'MORNING_PICKUP' ? '☀️ Morning Pick-up' : '🌇 Evening Drop-off'}
-              </span>
+        {/* Bus & Passenger counter with Progress Bar */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-black text-amber-400 text-base">
+                  {activeTrip.busPlate}
+                </span>
+                <span className="bg-slate-800 text-slate-300 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
+                  {activeTrip.tripType === 'MORNING_PICKUP' ? '☀️ Morning Pick-up' : '🌇 Evening Drop-off'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 truncate max-w-[200px] mt-0.5">
+                {activeTrip.routeName}
+              </p>
             </div>
-            <p className="text-xs text-slate-400 truncate max-w-[200px] mt-0.5">
-              {activeTrip.routeName}
-            </p>
+
+            <div className="text-right">
+              <p className="text-xs text-slate-400">Boarded</p>
+              <p className="text-xl font-black text-white">
+                <span className="text-emerald-400">{boardedCount}</span>
+                <span className="text-slate-500 text-sm">/{totalRosterCount}</span>
+              </p>
+            </div>
           </div>
 
-          <div className="text-right">
-            <p className="text-xs text-slate-400">Boarded</p>
-            <p className="text-xl font-black text-white">
-              <span className="text-emerald-400">{boardedCount}</span>
-              <span className="text-slate-500 text-sm">/{totalRosterCount}</span>
-            </p>
+          <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-emerald-500 to-amber-400 transition-all duration-300"
+              style={{
+                width: `${totalRosterCount > 0 ? Math.min(100, Math.round((boardedCount / totalRosterCount) * 100)) : 0}%`,
+              }}
+            />
           </div>
         </div>
 

@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import AdminDashboardClient from './AdminDashboardClient';
+import TopNav from '@/components/layout/TopNav';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,15 +84,20 @@ export default async function AdminDashboardPage() {
     console.error('Database error on AdminDashboardPage:', err);
   }
 
+  const resolvedSchool = school || { name: 'Juja Preparatory Academy', smsBalance: 1450 };
+
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100 p-4 md:p-8 max-w-7xl mx-auto">
-      <AdminDashboardClient
-        school={school || { name: 'Juja Preparatory Academy', smsBalance: 1450 }}
-        buses={buses}
-        students={students}
-        threeStrikeStudents={threeStrikeStudents}
-        recentScans={recentScans}
-      />
-    </main>
+    <div className="min-h-screen text-slate-100">
+      <TopNav schoolName={resolvedSchool.name} smsBalance={resolvedSchool.smsBalance} />
+      <main className="p-4 md:p-8 max-w-7xl mx-auto">
+        <AdminDashboardClient
+          school={resolvedSchool}
+          buses={buses}
+          students={students}
+          threeStrikeStudents={threeStrikeStudents}
+          recentScans={recentScans}
+        />
+      </main>
+    </div>
   );
 }

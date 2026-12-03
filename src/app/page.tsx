@@ -1,8 +1,8 @@
 import { prisma } from '@/lib/prisma';
 import Link from 'next/link';
+import TopNav from '@/components/layout/TopNav';
 import { 
   Bus, 
-  QrCode, 
   Users, 
   Smartphone, 
   ShieldCheck, 
@@ -63,54 +63,59 @@ export default async function HomePage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-900 text-slate-100 p-4 md:p-8">
-      {/* Top Banner */}
-      <header className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-8 border-b border-slate-800">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="bg-amber-400 text-slate-950 p-2.5 rounded-xl font-black text-xl flex items-center justify-center shadow-lg shadow-amber-400/20">
-              <Bus className="w-7 h-7" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl md:text-3xl font-black tracking-tight text-white">
-                  ShuleRide <span className="text-amber-400">Kenya</span>
-                </h1>
-                <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs px-2.5 py-0.5 rounded-full font-semibold">
-                  Multi-Tenant Live
-                </span>
+    <div className="min-h-screen text-slate-100">
+      <TopNav
+        schoolName={school?.name || 'Juja Preparatory Academy'}
+        smsBalance={school?.smsBalance ?? 0}
+      />
+
+      <main className="max-w-7xl mx-auto px-4 md:px-8 py-8 space-y-8">
+        {/* Hero Overview Banner */}
+        <section className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-6 md:p-8 shadow-2xl">
+          <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
+          <div className="relative flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-2 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span>Multi-Tenant Live • {school?.name || 'Juja Preparatory Academy'}</span>
               </div>
-              <p className="text-slate-400 text-sm">
-                School Transport Logistics & Student QR/NFC Boarding Tracker
+              <h1 className="text-2xl md:text-4xl font-black tracking-tight text-white">
+                Safe School Transit,{' '}
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 to-amber-500">
+                  Verified in Real Time
+                </span>
+              </h1>
+              <p className="text-slate-400 text-sm md:text-base">
+                Offline-first QR &amp; Visual Roster boarding for conductors, live GPS route maps for school admins, and instant Kenyan SMS alerts for parents.
               </p>
             </div>
-          </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            href="/admin/map"
-            className="flex items-center gap-2 px-4 py-2.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-bold transition"
-          >
-            <MapPin className="w-4 h-4 text-emerald-400" />
-            <span>Live Fleet Map</span>
-          </Link>
-
-          <div className="flex items-center gap-3 bg-slate-800/80 border border-slate-700/60 rounded-xl px-4 py-2.5">
-            <div className="w-3 h-3 rounded-full bg-emerald-400 animate-ping" />
-            <div className="text-xs">
-              <p className="text-slate-400">Active Tenant</p>
-              <p className="font-bold text-white text-sm">{school?.name || 'Juja Preparatory Academy'}</p>
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Link
+                href="/admin/dashboard"
+                className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-bold text-xs transition active:scale-95"
+              >
+                <ShieldCheck className="w-4 h-4 text-blue-400" />
+                <span>Admin Console</span>
+              </Link>
+              <Link
+                href="/admin/map"
+                className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-bold text-xs transition active:scale-95"
+              >
+                <MapPin className="w-4 h-4 text-emerald-400" />
+                <span>Live Fleet Map</span>
+              </Link>
+              <Link
+                href="/scanner"
+                className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-slate-950 font-black text-xs shadow-lg shadow-amber-500/20 transition active:scale-95"
+              >
+                <Smartphone className="w-4 h-4" />
+                <span>Open Bus Scanner</span>
+              </Link>
             </div>
-            <div className="border-l border-slate-700 pl-3 ml-2">
-              <p className="text-slate-400 text-[10px]">SMS Credits</p>
-              <p className="font-mono font-bold text-amber-400 text-sm">{school?.smsBalance ?? 0}</p>
-            </div>
           </div>
-        </div>
-      </header>
+        </section>
 
-      <div className="max-w-7xl mx-auto py-8 space-y-8">
         {dbError && (
           <div className="bg-rose-950/60 border-2 border-rose-500/60 rounded-2xl p-5 text-rose-200 space-y-2">
             <div className="flex items-center gap-2 font-black text-rose-300 text-sm">
@@ -126,37 +131,45 @@ export default async function HomePage() {
 
         {/* Metric Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-sm">
-            <div className="flex justify-between items-start mb-2">
-              <p className="text-slate-400 text-xs uppercase font-medium">Buses Active</p>
-              <Bus className="w-5 h-5 text-amber-400" />
+          <div className="bg-slate-900/80 border border-slate-800 hover:border-amber-400/40 rounded-2xl p-5 transition shadow-lg">
+            <div className="flex justify-between items-start mb-3">
+              <p className="text-slate-400 text-[11px] uppercase font-bold tracking-wider">Buses Active</p>
+              <div className="p-2 rounded-xl bg-amber-400/15 text-amber-400">
+                <Bus className="w-4 h-4" />
+              </div>
             </div>
             <p className="text-3xl font-black text-white">{totalBuses}</p>
-            <p className="text-xs text-slate-400 mt-1">KDD 450Y & KCT 892M</p>
+            <p className="text-xs text-slate-400 mt-1">KDD 450Y &amp; KCT 892M</p>
           </div>
 
-          <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-sm">
-            <div className="flex justify-between items-start mb-2">
-              <p className="text-slate-400 text-xs uppercase font-medium">Rostered Students</p>
-              <Users className="w-5 h-5 text-blue-400" />
+          <div className="bg-slate-900/80 border border-slate-800 hover:border-blue-400/40 rounded-2xl p-5 transition shadow-lg">
+            <div className="flex justify-between items-start mb-3">
+              <p className="text-slate-400 text-[11px] uppercase font-bold tracking-wider">Rostered Students</p>
+              <div className="p-2 rounded-xl bg-blue-500/15 text-blue-400">
+                <Users className="w-4 h-4" />
+              </div>
             </div>
             <p className="text-3xl font-black text-white">{totalStudents}</p>
-            <p className="text-xs text-slate-400 mt-1">10 seeded with QR tokens</p>
+            <p className="text-xs text-slate-400 mt-1">Assigned with QR Smart Tags</p>
           </div>
 
-          <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-sm">
-            <div className="flex justify-between items-start mb-2">
-              <p className="text-slate-400 text-xs uppercase font-medium">Active Trips</p>
-              <Radio className="w-5 h-5 text-emerald-400 animate-pulse" />
+          <div className="bg-slate-900/80 border border-slate-800 hover:border-emerald-400/40 rounded-2xl p-5 transition shadow-lg">
+            <div className="flex justify-between items-start mb-3">
+              <p className="text-slate-400 text-[11px] uppercase font-bold tracking-wider">Active Trips</p>
+              <div className="p-2 rounded-xl bg-emerald-500/15 text-emerald-400">
+                <Radio className="w-4 h-4 animate-pulse" />
+              </div>
             </div>
             <p className="text-3xl font-black text-emerald-400">{activeTripsCount}</p>
             <p className="text-xs text-emerald-300/80 mt-1">Morning Pick-up ongoing</p>
           </div>
 
-          <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-sm">
-            <div className="flex justify-between items-start mb-2">
-              <p className="text-slate-400 text-xs uppercase font-medium">Total Scan Events</p>
-              <CheckCircle2 className="w-5 h-5 text-amber-400" />
+          <div className="bg-slate-900/80 border border-slate-800 hover:border-amber-400/40 rounded-2xl p-5 transition shadow-lg">
+            <div className="flex justify-between items-start mb-3">
+              <p className="text-slate-400 text-[11px] uppercase font-bold tracking-wider">Scan Events</p>
+              <div className="p-2 rounded-xl bg-amber-400/15 text-amber-400">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
             </div>
             <p className="text-3xl font-black text-white">{totalScans}</p>
             <p className="text-xs text-slate-400 mt-1">Automated SMS dispatched</p>
@@ -327,9 +340,24 @@ export default async function HomePage() {
                       : 'bg-rose-500/20 text-rose-300 border-rose-500/40 font-bold';
 
                   return (
-                    <tr key={student.id} className="hover:bg-slate-750/50">
+                    <tr key={student.id} className="hover:bg-slate-800/50 transition">
                       <td className="px-4 py-3 font-bold text-amber-400">{student.admNumber}</td>
-                      <td className="px-4 py-3 font-sans font-medium text-white">{student.fullName}</td>
+                      <td className="px-4 py-3 font-sans">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full overflow-hidden bg-slate-800 border border-slate-700 shrink-0 flex items-center justify-center text-xs font-bold text-amber-400">
+                            {student.photoUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={student.photoUrl} alt={student.fullName} className="w-full h-full object-cover" />
+                            ) : (
+                              student.fullName.charAt(0)
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-semibold text-white">{student.fullName}</p>
+                            <p className="text-[11px] text-slate-400">{student.pickupStage}</p>
+                          </div>
+                        </div>
+                      </td>
                       <td className="px-4 py-3 font-sans text-slate-300">{student.grade}</td>
                       <td className="px-4 py-3 font-sans">
                         <span className="text-slate-200">{student.parentName}</span>
@@ -374,7 +402,7 @@ export default async function HomePage() {
                 Recent Boarding Scans & SMS Dispatch Logs:
               </h3>
               <div className="grid gap-2">
-                {school.buses[0].trips[0].scanLogs.map((log) => (
+                {school.buses[0].trips[0].scanLogs.map((log: any) => (
                   <div
                     key={log.id}
                     className="bg-slate-900/80 border border-slate-700/60 rounded-xl p-3 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs"
@@ -410,7 +438,7 @@ export default async function HomePage() {
             </div>
           </section>
         )}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

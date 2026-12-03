@@ -49,6 +49,7 @@ export default function AdminDashboardClient({
   const [selectedStudentForTag, setSelectedStudentForTag] = useState<any | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStage, setFilterStage] = useState('ALL');
+  const [filterFeeStatus, setFilterFeeStatus] = useState<'ALL' | 'PAID' | 'PARTIAL' | 'ARREARS'>('ALL');
   const [billedStudentIds, setBilledStudentIds] = useState<Set<string>>(new Set());
   const [selectedMapBusId, setSelectedMapBusId] = useState<string>('ALL');
   const [focusedCoords, setFocusedCoords] = useState<{ lat: number; lng: number; key: number } | null>(null);
@@ -56,6 +57,10 @@ export default function AdminDashboardClient({
   const handleBilled = (studentId: string) => {
     setBilledStudentIds((prev) => new Set(prev).add(studentId));
   };
+
+  const paidCount = students.filter((s) => s.transportFeeStatus === 'PAID').length;
+  const arrearsCount = students.filter((s) => s.transportFeeStatus === 'ARREARS').length;
+  const paidPercent = students.length > 0 ? Math.round((paidCount / students.length) * 100) : 0;
 
   const filteredStudents = students.filter((s) => {
     const term = searchTerm.toLowerCase();
@@ -66,7 +71,8 @@ export default function AdminDashboardClient({
       s.pickupStage.toLowerCase().includes(term);
 
     const matchesStage = filterStage === 'ALL' || s.pickupStage === filterStage;
-    return matchesSearch && matchesStage;
+    const matchesFee = filterFeeStatus === 'ALL' || s.transportFeeStatus === filterFeeStatus;
+    return matchesSearch && matchesStage && matchesFee;
   });
 
   const uniqueStages = Array.from(new Set(students.map((s) => s.pickupStage))).sort();
@@ -116,6 +122,30 @@ export default function AdminDashboardClient({
           </Link>
         </div>
       </header>
+
+      {/* Summary KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Active Fleet</p>
+          <p className="text-2xl font-black text-white mt-1">{buses.length} Buses</p>
+          <p className="text-[11px] text-amber-400 mt-0.5 font-medium">Thika Rd &amp; Kiambu Rd</p>
+        </div>
+        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Transport Fee Paid</p>
+          <p className="text-2xl font-black text-emerald-400 mt-1">{paidPercent}%</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">{paidCount} of {students.length} students cleared</p>
+        </div>
+        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">Fee Arrears</p>
+          <p className="text-2xl font-black text-rose-400 mt-1">{arrearsCount}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Students needing follow-up</p>
+        </div>
+        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 shadow-lg">
+          <p className="text-[11px] uppercase font-bold tracking-wider text-slate-400">3-Strike Tag Alerts</p>
+          <p className="text-2xl font-black text-amber-400 mt-1">{threeStrikeStudents.length}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Ready for KES 200 replacement</p>
+        </div>
+      </div>
 
       {/* 3-STRIKE FORGOTTEN CARD ALERT SECTION */}
       <section className="space-y-4">
@@ -375,6 +405,27 @@ export default function AdminDashboardClient({
                 </option>
               ))}
             </select>
+
+            <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800">
+              {(['ALL', 'PAID', 'PARTIAL', 'ARREARS'] as const).map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  onClick={() => setFilterFeeStatus(status)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                    filterFeeStatus === status
+                      ? status === 'ARREARS'
+                        ? 'bg-rose-500 text-white'
+                        : status === 'PAID'
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'bg-amber-400 text-slate-950'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
