@@ -20,10 +20,12 @@ import {
   Tag,
   MapPin,
   Maximize2,
-  Plus
+  Plus,
+  UserPlus
 } from 'lucide-react';
 import ReplacementTagModal from '@/components/admin/ReplacementTagModal';
 import RegisterBusModal from '@/components/admin/RegisterBusModal';
+import RegisterStudentModal from '@/components/admin/RegisterStudentModal';
 import PinSchoolLocationModal from '@/components/admin/PinSchoolLocationModal';
 import { SCHOOL_LOCATION } from '@/lib/geo';
 
@@ -54,7 +56,9 @@ export default function AdminDashboardClient({
   const router = useRouter();
   const [selectedStudentForTag, setSelectedStudentForTag] = useState<any | null>(null);
   const [showRegisterBusModal, setShowRegisterBusModal] = useState(false);
+  const [showRegisterStudentModal, setShowRegisterStudentModal] = useState(false);
   const [showPinLocationModal, setShowPinLocationModal] = useState(false);
+  const [updatingFeeId, setUpdatingFeeId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStage, setFilterStage] = useState('ALL');
   const [filterFeeStatus, setFilterFeeStatus] = useState<'ALL' | 'PAID' | 'PARTIAL' | 'ARREARS'>('ALL');
@@ -62,8 +66,30 @@ export default function AdminDashboardClient({
   const [selectedMapBusId, setSelectedMapBusId] = useState<string>('ALL');
   const [focusedCoords, setFocusedCoords] = useState<{ lat: number; lng: number; key: number } | null>(null);
 
-  const handleBilled = (studentId: string) => {
+  const handleFeeStatusChange = async (
+    studentId: string,
+    transportFeeStatus: 'PAID' | 'PARTIAL' | 'ARREARS'
+  ) => {
+    try {
+      setUpdatingFeeId(studentId);
+      const res = await fetch('/api/students', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ studentId, transportFeeStatus }),
+      });
+      if (res.ok) {
+        router.refresh();
+      }
+    } catch (err) {
+      console.error('Failed to update fee status:', err);
+    } finally {
+      setUpdatingFeeId(null);
+    }
+  };
+
+  const handleBilled = async (studentId: string) => {
     setBilledStudentIds((prev) => new Set(prev).add(studentId));
+    await handleFeeStatusChange(studentId, 'ARREARS');
   };
 
   const paidCount = students.filter((s) => s.transportFeeStatus === 'PAID').length;
@@ -131,14 +157,14 @@ export default function AdminDashboardClient({
             <span>Register Bus &amp; Route</span>
           </button>
           <Link
-            href="/admin/map"
+            href={`/admin/map?schoolId=${encodeURIComponent(school?.id || 'juja-prep-academy')}`}
             className="flex items-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-bold rounded-xl text-xs transition active:scale-95"
           >
             <Maximize2 className="w-4 h-4 text-emerald-400" />
             <span>Full-Screen Map</span>
           </Link>
           <Link
-            href="/scanner"
+            href={`/scanner?schoolId=${encodeURIComponent(school?.id || 'juja-prep-academy')}`}
             className="flex items-center gap-2 px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-xl text-xs transition shadow-lg shadow-amber-400/10 active:scale-95"
           >
             <Bus className="w-4 h-4" />
@@ -456,6 +482,15 @@ export default function AdminDashboardClient({
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setShowRegisterStudentModal(true)}
+              className="px-3.5 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 text-white font-black text-xs flex items-center gap-1.5 transition active:scale-95 shadow"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Register Student</span>
+            </button>
           </div>
         </div>
 
@@ -496,20 +531,30 @@ export default function AdminDashboardClient({
 
                   <div className="space-y-1 text-xs text-slate-300">
                     <p className="text-slate-400">📍 {student.pickupStage}</p>
-                    <p className="text-slate-400">🚌 Bus: {student.bus?.plateNumber || 'KDD 450Y'}</p>
+                    <p className="text-slate-400">🚌 Bus: {student.bus?.plateNumber || 'Unassigned'}</p>
                     <div className="flex items-center justify-between pt-1">
                       <span className="text-[11px] text-slate-400">Fee Status:</span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                      <select
+                        value={student.transportFeeStatus}
+                        disabled={updatingFeeId === student.id}
+                        onChange={(e) =>
+                          handleFeeStatusChange(
+                            student.id,
+                            e.target.value as 'PAID' | 'PARTIAL' | 'ARREARS'
+                          )
+                        }
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded border bg-slate-950 outline-none cursor-pointer ${
                           isPaid
-                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                            ? 'text-emerald-300 border-emerald-500/40'
                             : isArrears
-                            ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                            : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                            ? 'text-rose-300 border-rose-500/40'
+                            : 'text-amber-300 border-amber-500/40'
                         }`}
                       >
-                        {student.transportFeeStatus}
-                      </span>
+                        <option value="PAID">PAID</option>
+                        <option value="PARTIAL">PARTIAL</option>
+                        <option value="ARREARS">ARREARS</option>
+                      </select>
                     </div>
                   </div>
                 </div>
@@ -594,6 +639,16 @@ export default function AdminDashboardClient({
         <RegisterBusModal
           schoolId={school?.id || 'juja-prep-academy'}
           onClose={() => setShowRegisterBusModal(false)}
+          onSuccess={() => router.refresh()}
+        />
+      )}
+
+      {/* Modal for Registering New Student */}
+      {showRegisterStudentModal && (
+        <RegisterStudentModal
+          schoolId={school?.id || 'juja-prep-academy'}
+          buses={buses}
+          onClose={() => setShowRegisterStudentModal(false)}
           onSuccess={() => router.refresh()}
         />
       )}

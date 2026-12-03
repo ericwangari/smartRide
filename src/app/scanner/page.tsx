@@ -285,6 +285,39 @@ export default function BusAssistantScannerPage() {
         return;
       }
 
+      // Promote any offline-started local trip to a real server trip before syncing scans
+      const hasLocalTrip = queuedScans.some((s) => s.tripId.startsWith('local-trip-'));
+      if (hasLocalTrip) {
+        const savedTrip = activeTrip || (await offlineDb.activeTrip.toCollection().first());
+        if (savedTrip) {
+          const tripRes = await fetch('/api/trips', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              schoolId: savedTrip.schoolId,
+              busId: savedTrip.busId,
+              tripType: savedTrip.tripType,
+            }),
+          });
+          const tripData = await tripRes.json();
+          if (tripData.success && tripData.trip?.id) {
+            const realTripId = tripData.trip.id;
+            for (const q of queuedScans) {
+              if (q.tripId.startsWith('local-trip-') && q.id) {
+                q.tripId = realTripId;
+                await offlineDb.scanQueue.update(q.id, { tripId: realTripId });
+              }
+            }
+            if (savedTrip.id.startsWith('local-trip-')) {
+              const promoted = { ...savedTrip, id: realTripId };
+              await offlineDb.activeTrip.clear();
+              await offlineDb.activeTrip.put(promoted);
+              setActiveTrip(promoted);
+            }
+          }
+        }
+      }
+
       const payload = {
         scans: queuedScans.map((s) => ({
           clientUuid: s.clientUuid,
