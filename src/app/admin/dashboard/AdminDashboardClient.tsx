@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { 
   Bus, 
@@ -15,9 +16,20 @@ import {
   Radio, 
   Search,
   DollarSign,
-  Tag
+  Tag,
+  MapPin,
+  Maximize2
 } from 'lucide-react';
 import ReplacementTagModal from '@/components/admin/ReplacementTagModal';
+
+const FleetMap = dynamic(() => import('@/components/map/FleetMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="h-[420px] bg-slate-900 border border-slate-800 rounded-3xl flex items-center justify-center text-slate-400 text-sm">
+      Loading interactive Kenya fleet map...
+    </div>
+  ),
+});
 
 interface AdminDashboardClientProps {
   school: any;
@@ -38,6 +50,8 @@ export default function AdminDashboardClient({
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStage, setFilterStage] = useState('ALL');
   const [billedStudentIds, setBilledStudentIds] = useState<Set<string>>(new Set());
+  const [selectedMapBusId, setSelectedMapBusId] = useState<string>('ALL');
+  const [focusedCoords, setFocusedCoords] = useState<{ lat: number; lng: number; key: number } | null>(null);
 
   const handleBilled = (studentId: string) => {
     setBilledStudentIds((prev) => new Set(prev).add(studentId));
@@ -86,6 +100,13 @@ export default function AdminDashboardClient({
         </div>
 
         <div className="flex items-center gap-3">
+          <Link
+            href="/admin/map"
+            className="flex items-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-bold rounded-xl text-xs transition active:scale-95"
+          >
+            <Maximize2 className="w-4 h-4 text-emerald-400" />
+            <span>Full-Screen Map</span>
+          </Link>
           <Link
             href="/scanner"
             className="flex items-center gap-2 px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-xl text-xs transition shadow-lg shadow-amber-400/10 active:scale-95"
@@ -202,6 +223,33 @@ export default function AdminDashboardClient({
         )}
       </section>
 
+      {/* LIVE FLEET & BOARDING GPS MAP */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-black text-white flex items-center gap-2">
+            <MapPin className="w-5 h-5 text-amber-400" />
+            <span>Live Fleet Route & Pickup Stage Map</span>
+          </h2>
+          <Link
+            href="/admin/map"
+            className="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1"
+          >
+            <span>Open Full-Screen View</span>
+            <Maximize2 className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <FleetMap
+          buses={buses}
+          students={students}
+          scanLogs={recentScans}
+          selectedBusId={selectedMapBusId}
+          onSelectBus={setSelectedMapBusId}
+          focusedCoords={focusedCoords}
+          heightClass="h-[420px]"
+        />
+      </section>
+
       {/* RECENT SCAN TELEMETRY WITH VERIFICATION METHOD */}
       <section className="space-y-4">
         <h2 className="text-lg font-black text-white flex items-center gap-2">
@@ -219,12 +267,14 @@ export default function AdminDashboardClient({
                   <th className="px-4 py-3">Adm No.</th>
                   <th className="px-4 py-3">Action</th>
                   <th className="px-4 py-3">Verification Method</th>
+                  <th className="px-4 py-3">GPS Location</th>
                   <th className="px-4 py-3">Parent SMS Notification</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800 font-mono text-xs">
                 {recentScans.map((log) => {
                   const isManual = log.verificationMethod === 'MANUAL_ROSTER';
+                  const hasGps = log.gpsLat != null && log.gpsLng != null;
 
                   return (
                     <tr key={log.id} className="hover:bg-slate-850/50">
@@ -251,6 +301,28 @@ export default function AdminDashboardClient({
                           <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded text-[10px] font-bold inline-flex items-center gap-1">
                             ✓ QR_SCAN
                           </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        {hasGps ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFocusedCoords({
+                                lat: log.gpsLat,
+                                lng: log.gpsLng,
+                                key: Date.now(),
+                              })
+                            }
+                            className="inline-flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 underline decoration-dotted"
+                          >
+                            <MapPin className="w-3 h-3" />
+                            <span>
+                              {log.gpsLat.toFixed(3)}, {log.gpsLng.toFixed(3)}
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="text-slate-500 text-[11px]">No GPS</span>
                         )}
                       </td>
                       <td className="px-4 py-3 font-sans max-w-xs truncate text-[11px] text-slate-300">

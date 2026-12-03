@@ -10,43 +10,57 @@ import {
   AlertTriangle, 
   Radio, 
   BellRing,
-  ArrowRight
+  ArrowRight,
+  MapPin
 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const school = await prisma.school.findFirst({
-    where: { id: 'juja-prep-academy' },
-    include: {
-      buses: {
-        include: {
-          students: true,
-          trips: {
-            where: { status: 'ACTIVE' },
-            include: {
-              scanLogs: {
-                include: {
-                  student: true,
+  let school: any = null;
+  let allStudents: any[] = [];
+  let totalStudents = 0;
+  let totalBuses = 0;
+  let activeTripsCount = 0;
+  let totalScans = 0;
+  let dbError: string | null = null;
+
+  try {
+    school = await prisma.school.findFirst({
+      where: { id: 'juja-prep-academy' },
+      include: {
+        buses: {
+          include: {
+            students: true,
+            trips: {
+              where: { status: 'ACTIVE' },
+              include: {
+                scanLogs: {
+                  include: {
+                    student: true,
+                  },
+                  orderBy: { scannedAt: 'desc' },
                 },
-                orderBy: { scannedAt: 'desc' },
               },
             },
           },
         },
       },
-    },
-  });
+    });
 
-  const allStudents = await prisma.student.findMany({
-    take: 10,
-    orderBy: { admNumber: 'asc' },
-  });
+    allStudents = await prisma.student.findMany({
+      take: 10,
+      orderBy: { admNumber: 'asc' },
+    });
 
-  const totalStudents = await prisma.student.count();
-  const totalBuses = await prisma.bus.count();
-  const activeTripsCount = await prisma.trip.count({ where: { status: 'ACTIVE' } });
-  const totalScans = await prisma.scanLog.count();
+    totalStudents = await prisma.student.count();
+    totalBuses = await prisma.bus.count();
+    activeTripsCount = await prisma.trip.count({ where: { status: 'ACTIVE' } });
+    totalScans = await prisma.scanLog.count();
+  } catch (err: any) {
+    console.error('Database connection error on HomePage:', err);
+    dbError = err?.message || 'Unable to connect to PostgreSQL database.';
+  }
 
   return (
     <main className="min-h-screen bg-slate-900 text-slate-100 p-4 md:p-8">
@@ -73,20 +87,43 @@ export default async function HomePage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 bg-slate-800/80 border border-slate-700/60 rounded-xl px-4 py-2.5">
-          <div className="w-3 h-3 rounded-full bg-emerald-400 animate-ping" />
-          <div className="text-xs">
-            <p className="text-slate-400">Active Tenant</p>
-            <p className="font-bold text-white text-sm">{school?.name || 'Juja Preparatory Academy'}</p>
-          </div>
-          <div className="border-l border-slate-700 pl-3 ml-2">
-            <p className="text-slate-400 text-[10px]">SMS Credits</p>
-            <p className="font-mono font-bold text-amber-400 text-sm">{school?.smsBalance ?? 0}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/admin/map"
+            className="flex items-center gap-2 px-4 py-2.5 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-bold transition"
+          >
+            <MapPin className="w-4 h-4 text-emerald-400" />
+            <span>Live Fleet Map</span>
+          </Link>
+
+          <div className="flex items-center gap-3 bg-slate-800/80 border border-slate-700/60 rounded-xl px-4 py-2.5">
+            <div className="w-3 h-3 rounded-full bg-emerald-400 animate-ping" />
+            <div className="text-xs">
+              <p className="text-slate-400">Active Tenant</p>
+              <p className="font-bold text-white text-sm">{school?.name || 'Juja Preparatory Academy'}</p>
+            </div>
+            <div className="border-l border-slate-700 pl-3 ml-2">
+              <p className="text-slate-400 text-[10px]">SMS Credits</p>
+              <p className="font-mono font-bold text-amber-400 text-sm">{school?.smsBalance ?? 0}</p>
+            </div>
           </div>
         </div>
       </header>
 
       <div className="max-w-7xl mx-auto py-8 space-y-8">
+        {dbError && (
+          <div className="bg-rose-950/60 border-2 border-rose-500/60 rounded-2xl p-5 text-rose-200 space-y-2">
+            <div className="flex items-center gap-2 font-black text-rose-300 text-sm">
+              <AlertTriangle className="w-5 h-5 text-rose-400" />
+              <span>Database Connection / Setup Required</span>
+            </div>
+            <p className="text-xs text-rose-200/90">
+              Ensure <code className="bg-rose-900/60 px-1.5 py-0.5 rounded">DATABASE_URL</code> is set in your Vercel Environment Variables and your database tables are initialized &amp; seeded.
+            </p>
+            <p className="text-[11px] font-mono text-rose-300/80 break-all">{dbError}</p>
+          </div>
+        )}
+
         {/* Metric Cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl p-5 backdrop-blur-sm">

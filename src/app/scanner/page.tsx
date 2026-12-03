@@ -20,6 +20,7 @@ import { offlineDb, type OfflineStudent, type OfflineScanLog, type OfflineActive
 import type { ScanAction, VerificationMethod } from '@/lib/types';
 import { playSuccessBeep, playDuplicateWarning } from '@/lib/audio';
 import { stopAllActiveCameraTracks } from '@/lib/camera';
+import { PICKUP_STAGE_COORDS } from '@/lib/geo';
 import CameraScanner from '@/components/scanner/CameraScanner';
 import StudentVerificationModal from '@/components/scanner/StudentVerificationModal';
 import VisualPhotoRoster from '@/components/scanner/VisualPhotoRoster';
@@ -48,6 +49,7 @@ export default function BusAssistantScannerPage() {
   const [rosterStudents, setRosterStudents] = useState<OfflineStudent[]>([]);
   const [scannedStudentIds, setScannedStudentIds] = useState<Set<string>>(new Set());
   const recentScanTimestamps = useRef<Map<string, number>>(new Map());
+  const lastKnownGpsRef = useRef<{ lat: number; lng: number } | null>(null);
 
   // --------------------------------------------------------------------------
   // State: Scanner UI & Modals
@@ -84,10 +86,27 @@ export default function BusAssistantScannerPage() {
       }
     }, 15000);
 
+    let watchId: number | null = null;
+    if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          lastKnownGpsRef.current = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+          };
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 15000, timeout: 5000 }
+      );
+    }
+
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       clearInterval(syncInterval);
+      if (watchId !== null && typeof navigator !== 'undefined' && 'geolocation' in navigator) {
+        navigator.geolocation.clearWatch(watchId);
+      }
       stopAllActiveCameraTracks();
     };
   }, []);
@@ -348,18 +367,9 @@ export default function BusAssistantScannerPage() {
       recentScanTimestamps.current.set(student.id, now);
       setScannedStudentIds((prev) => new Set(prev).add(student.id));
 
-      let gpsLat: number | null = null;
-      let gpsLng: number | null = null;
-      if (typeof navigator !== 'undefined' && 'geolocation' in navigator) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            gpsLat = pos.coords.latitude;
-            gpsLng = pos.coords.longitude;
-          },
-          () => {},
-          { timeout: 2000 }
-        );
-      }
+      const stageFallback = PICKUP_STAGE_COORDS[student.pickupStage];
+      const gpsLat = lastKnownGpsRef.current?.lat ?? stageFallback?.lat ?? null;
+      const gpsLng = lastKnownGpsRef.current?.lng ?? stageFallback?.lng ?? null;
 
       const scanItem: OfflineScanLog = {
         clientUuid: `scan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
