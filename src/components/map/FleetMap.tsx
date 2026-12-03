@@ -53,6 +53,12 @@ interface FleetMapProps {
   buses: MapBus[];
   students: MapStudent[];
   scanLogs: MapScanLog[];
+  schoolLocation?: {
+    name: string;
+    lat: number;
+    lng: number;
+    address?: string | null;
+  };
   selectedBusId?: string;
   onSelectBus?: (busId: string) => void;
   focusedCoords?: { lat: number; lng: number; key: number } | null;
@@ -63,11 +69,13 @@ export default function FleetMap({
   buses,
   students,
   scanLogs,
+  schoolLocation,
   selectedBusId = 'ALL',
   onSelectBus,
   focusedCoords,
   heightClass = 'h-[420px]',
 }: FleetMapProps) {
+  const activeSchool = schoolLocation || SCHOOL_LOCATION;
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<any>(null);
   const layerGroupRef = useRef<any>(null);
@@ -90,7 +98,7 @@ export default function FleetMap({
       if (!isMounted || !mapContainerRef.current) return;
 
       const map = L.map(mapContainerRef.current, {
-        center: [-1.14, 36.96], // Centered along Thika Rd / Ruiru / Juja corridor
+        center: [activeSchool.lat, activeSchool.lng],
         zoom: 12,
         zoomControl: true,
       });
@@ -145,21 +153,24 @@ export default function FleetMap({
     const L = LParam || (await import('leaflet')).default;
     layerGroup.clearLayers();
 
-    const boundsPoints: [number, number][] = [[SCHOOL_LOCATION.lat, SCHOOL_LOCATION.lng]];
+    const boundsPoints: [number, number][] = [[activeSchool.lat, activeSchool.lng]];
 
     // A. School Marker
     const schoolIcon = L.divIcon({
       className: 'shuleride-map-icon',
-      html: `<div style="background:#facc15;color:#0f172a;padding:4px 10px;border-radius:9999px;font-weight:900;font-size:11px;border:2px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.5);white-space:nowrap;display:inline-flex;align-items:center;gap:4px;">🏫 ${SCHOOL_LOCATION.name}</div>`,
+      html: `<div style="background:#facc15;color:#0f172a;padding:4px 10px;border-radius:9999px;font-weight:900;font-size:11px;border:2px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.5);white-space:nowrap;display:inline-flex;align-items:center;gap:4px;">🏫 ${activeSchool.name}</div>`,
       iconSize: [185, 28],
       iconAnchor: [92, 26],
     });
 
-    L.marker([SCHOOL_LOCATION.lat, SCHOOL_LOCATION.lng], { icon: schoolIcon })
+    L.marker([activeSchool.lat, activeSchool.lng], { icon: schoolIcon })
       .bindPopup(
         `<div style="font-family:sans-serif;min-width:160px;">
-          <strong style="font-size:13px;">🏫 ${SCHOOL_LOCATION.name}</strong><br/>
-          <span style="font-size:11px;color:#475569;">Main Campus & Bus Terminus</span>
+          <strong style="font-size:13px;">🏫 ${activeSchool.name}</strong><br/>
+          <span style="font-size:11px;color:#475569;">${
+            schoolLocation?.address || 'Main Campus & Bus Terminus'
+          }</span><br/>
+          <span style="font-size:10px;color:#64748b;">${activeSchool.lat.toFixed(4)}, ${activeSchool.lng.toFixed(4)}</span>
         </div>`
       )
       .addTo(layerGroup);
@@ -172,7 +183,7 @@ export default function FleetMap({
 
     for (let idx = 0; idx < activeBuses.length; idx++) {
       const bus = activeBuses[idx];
-      const roadRoute = await fetchRoadSnappedRoute(bus.id);
+      const roadRoute = await fetchRoadSnappedRoute(bus.id, activeSchool);
       const routeCoords = roadRoute.coordinates;
       const color = getBusColor(bus.id, idx);
 
@@ -206,9 +217,9 @@ export default function FleetMap({
         (log) => log.trip?.busId === bus.id && log.gpsLat != null && log.gpsLng != null
       );
 
-      const fallbackStage = getBusRoutePolyline(bus.id)[0];
-      const busLat = latestBusScan?.gpsLat ?? fallbackStage?.[0] ?? SCHOOL_LOCATION.lat;
-      const busLng = latestBusScan?.gpsLng ?? fallbackStage?.[1] ?? SCHOOL_LOCATION.lng;
+      const fallbackStage = getBusRoutePolyline(bus.id, activeSchool)[0];
+      const busLat = latestBusScan?.gpsLat ?? fallbackStage?.[0] ?? activeSchool.lat;
+      const busLng = latestBusScan?.gpsLng ?? fallbackStage?.[1] ?? activeSchool.lng;
 
       if (busLat && busLng) {
         const busIcon = L.divIcon({
@@ -331,7 +342,7 @@ export default function FleetMap({
   useEffect(() => {
     renderMarkers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buses, students, scanLogs, selectedBusId, showScanPins]);
+  }, [buses, students, scanLogs, selectedBusId, showScanPins, activeSchool.lat, activeSchool.lng, activeSchool.name]);
 
   const handleFitAllRoutes = () => {
     if (mapInstanceRef.current && lastBoundsRef.current.length > 1) {

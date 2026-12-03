@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import TopNav from '@/components/layout/TopNav';
+import PinSchoolLocationModal from '@/components/admin/PinSchoolLocationModal';
 import { ArrowLeft, Bus, MapPin, Navigation, Radio, RefreshCw, Phone } from 'lucide-react';
 import { PICKUP_STAGE_COORDS, SCHOOL_LOCATION, BUS_ROUTE_COLORS } from '@/lib/geo';
 
@@ -19,6 +21,9 @@ const FleetMap = dynamic(() => import('@/components/map/FleetMap'), {
 interface LiveMapClientProps {
   schoolId: string;
   schoolName: string;
+  schoolLat?: number | null;
+  schoolLng?: number | null;
+  schoolAddress?: string | null;
   buses: any[];
   students: any[];
   scanLogs: any[];
@@ -27,10 +32,21 @@ interface LiveMapClientProps {
 export default function LiveMapClient({
   schoolId,
   schoolName,
+  schoolLat,
+  schoolLng,
+  schoolAddress,
   buses: initialBuses,
   students: initialStudents,
   scanLogs: initialScanLogs,
 }: LiveMapClientProps) {
+  const router = useRouter();
+  const [showPinModal, setShowPinModal] = useState(false);
+  const resolvedSchoolLoc = {
+    name: schoolName,
+    lat: schoolLat ?? SCHOOL_LOCATION.lat,
+    lng: schoolLng ?? SCHOOL_LOCATION.lng,
+    address: schoolAddress,
+  };
   const [buses, setBuses] = useState(initialBuses);
   const [students, setStudents] = useState(initialStudents);
   const [scanLogs, setScanLogs] = useState(initialScanLogs);
@@ -136,10 +152,19 @@ export default function LiveMapClient({
 
           <button
             type="button"
+            onClick={() => setShowPinModal(true)}
+            className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 rounded-xl text-xs font-bold transition flex items-center gap-1.5"
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            <span>Pin Campus</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() =>
               setFocusedCoords({
-                lat: SCHOOL_LOCATION.lat,
-                lng: SCHOOL_LOCATION.lng,
+                lat: resolvedSchoolLoc.lat,
+                lng: resolvedSchoolLoc.lng,
                 key: Date.now(),
               })
             }
@@ -157,6 +182,7 @@ export default function LiveMapClient({
             buses={buses}
             students={students}
             scanLogs={scanLogs}
+            schoolLocation={resolvedSchoolLoc}
             selectedBusId={selectedBusId}
             onSelectBus={setSelectedBusId}
             focusedCoords={focusedCoords}
@@ -321,6 +347,18 @@ export default function LiveMapClient({
         </aside>
       </div>
       </div>
+
+      {showPinModal && (
+        <PinSchoolLocationModal
+          schoolId={schoolId}
+          schoolName={schoolName}
+          initialLat={schoolLat}
+          initialLng={schoolLng}
+          initialAddress={schoolAddress}
+          onClose={() => setShowPinModal(false)}
+          onSuccess={() => router.refresh()}
+        />
+      )}
     </div>
   );
 }

@@ -21,6 +21,9 @@ export interface School {
   name: string;
   paybillNumber?: string | null;
   smsBalance: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  address?: string | null;
   createdAt: Date;
 }
 

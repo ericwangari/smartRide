@@ -24,6 +24,8 @@ import {
 } from 'lucide-react';
 import ReplacementTagModal from '@/components/admin/ReplacementTagModal';
 import RegisterBusModal from '@/components/admin/RegisterBusModal';
+import PinSchoolLocationModal from '@/components/admin/PinSchoolLocationModal';
+import { SCHOOL_LOCATION } from '@/lib/geo';
 
 const FleetMap = dynamic(() => import('@/components/map/FleetMap'), {
   ssr: false,
@@ -52,6 +54,7 @@ export default function AdminDashboardClient({
   const router = useRouter();
   const [selectedStudentForTag, setSelectedStudentForTag] = useState<any | null>(null);
   const [showRegisterBusModal, setShowRegisterBusModal] = useState(false);
+  const [showPinLocationModal, setShowPinLocationModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStage, setFilterStage] = useState('ALL');
   const [filterFeeStatus, setFilterFeeStatus] = useState<'ALL' | 'PAID' | 'PARTIAL' | 'ARREARS'>('ALL');
@@ -111,6 +114,14 @@ export default function AdminDashboardClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowPinLocationModal(true)}
+            className="flex items-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 font-bold rounded-xl text-xs transition active:scale-95"
+          >
+            <MapPin className="w-4 h-4" />
+            <span>Pin School Location</span>
+          </button>
           <button
             type="button"
             onClick={() => setShowRegisterBusModal(true)}
@@ -286,6 +297,12 @@ export default function AdminDashboardClient({
           buses={buses}
           students={students}
           scanLogs={recentScans}
+          schoolLocation={{
+            name: school?.name || SCHOOL_LOCATION.name,
+            lat: school?.latitude ?? SCHOOL_LOCATION.lat,
+            lng: school?.longitude ?? SCHOOL_LOCATION.lng,
+            address: school?.address,
+          }}
           selectedBusId={selectedMapBusId}
           onSelectBus={setSelectedMapBusId}
           focusedCoords={focusedCoords}
@@ -577,6 +594,19 @@ export default function AdminDashboardClient({
         <RegisterBusModal
           schoolId={school?.id || 'juja-prep-academy'}
           onClose={() => setShowRegisterBusModal(false)}
+          onSuccess={() => router.refresh()}
+        />
+      )}
+
+      {/* Modal for Pinning School Campus Location */}
+      {showPinLocationModal && (
+        <PinSchoolLocationModal
+          schoolId={school?.id || 'juja-prep-academy'}
+          schoolName={school?.name || 'School Campus'}
+          initialLat={school?.latitude}
+          initialLng={school?.longitude}
+          initialAddress={school?.address}
+          onClose={() => setShowPinLocationModal(false)}
           onSuccess={() => router.refresh()}
         />
       )}

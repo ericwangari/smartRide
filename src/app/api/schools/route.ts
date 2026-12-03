@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireApiSession } from '@/lib/auth';
+import { requireApiSession, resolveScopedSchoolId } from '@/lib/auth';
 import { normalizeKenyanPhoneNumber } from '@/lib/sms';
 
 export const dynamic = 'force-dynamic';
@@ -46,6 +46,9 @@ export async function GET() {
         name: s.name,
         paybillNumber: s.paybillNumber,
         smsBalance: s.smsBalance,
+        latitude: s.latitude,
+        longitude: s.longitude,
+        address: s.address,
         createdAt: s.createdAt,
         busCount: s._count.buses,
         studentCount: s._count.students,
@@ -73,6 +76,9 @@ export async function POST(request: Request) {
       name,
       paybillNumber,
       smsBalance = 500,
+      latitude,
+      longitude,
+      address,
       initialBusPlate,
       initialRouteName,
       initialAssistantName,
@@ -86,6 +92,12 @@ export async function POST(request: Request) {
       );
     }
 
+    const hasCoords =
+      typeof latitude === 'number' &&
+      Number.isFinite(latitude) &&
+      typeof longitude === 'number' &&
+      Number.isFinite(longitude);
+
     const schoolId = slugifySchoolName(name.trim());
 
     const createdSchool = await prisma.school.create({
@@ -94,10 +106,12 @@ export async function POST(request: Request) {
         name: name.trim(),
         paybillNumber: paybillNumber?.trim() || null,
         smsBalance: Number(smsBalance) || 500,
+        latitude: hasCoords ? latitude : null,
+        longitude: hasCoords ? longitude : null,
+        address: address?.trim() || null,
       },
     });
 
-    // Optionally create the school's first bus during onboarding
     let createdBus = null;
     if (initialBusPlate?.trim() && initialRouteName?.trim()) {
       createdBus = await prisma.bus.create({
@@ -108,7 +122,7 @@ export async function POST(request: Request) {
           capacity: 33,
           assistantName: initialAssistantName?.trim() || 'Bus Conductor',
           assistantPhone: initialAssistantPhone?.trim()
-            ? normalizeKenyanPhoneNumber(initialAssistantPhone)
+            ? normalizeKenyanPhoneNumber(initialAssistantPhone, true)
             : '+254700000000',
         },
       });
@@ -120,24 +134,27 @@ export async function POST(request: Request) {
       bus: createdBus,
       message: `${createdSchool.name} onboarded successfully!`,
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error('Failed to register school:', error);
     return NextResponse.json(
-      { success: false, error: 'Failed to register school' },
+      { success: false, error: error?.message || 'Failed to register school' },
       { status: 500 }
     );
   }
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiSession(['SUPERADMIN']);
+  const auth = await requireApiSession(['SUPERADMIN', 'SCHOOL_ADMIN']);
   if (auth.errorResponse) return auth.errorResponse;
+  const { session } = auth;
 
   try {
     const body = await request.json();
-    const { schoolId, addSmsCredits, paybillNumber } = body;
+    const { schoolId: requestedSchoolId, addSmsCredits, paybillNumber, latitude, longitude, address } = body;
 
-    if (!schoolId) {
+    const scoped = resolveScopedSchoolId(session, requestedSchoolId);
+    if (scoped.errorResponse) return scoped.errorResponse;
+    if (!scoped.schoolId) {
       return NextResponse.json(
         { success: false, error: 'schoolId is required' },
         { status: 400 }
@@ -145,15 +162,40 @@ export async function PATCH(request: Request) {
     }
 
     const data: Record<string, any> = {};
-    if (typeof addSmsCredits === 'number' && addSmsCredits > 0) {
-      data.smsBalance = { increment: addSmsCredits };
+
+    // Only SUPERADMIN may top up SMS credits or change Paybill
+    if (session.role === 'SUPERADMIN') {
+      if (typeof addSmsCredits === 'number' && addSmsCredits > 0) {
+        data.smsBalance = { increment: addSmsCredits };
+      }
+      if (typeof paybillNumber === 'string') {
+        data.paybillNumber = paybillNumber.trim() || null;
+      }
     }
-    if (typeof paybillNumber === 'string') {
-      data.paybillNumber = paybillNumber.trim() || null;
+
+    if (
+      typeof latitude === 'number' &&
+      Number.isFinite(latitude) &&
+      typeof longitude === 'number' &&
+      Number.isFinite(longitude)
+    ) {
+      data.latitude = latitude;
+      data.longitude = longitude;
+    }
+
+    if (typeof address === 'string') {
+      data.address = address.trim() || null;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'No permitted fields provided for update.' },
+        { status: 400 }
+      );
     }
 
     const updated = await prisma.school.update({
-      where: { id: schoolId },
+      where: { id: scoped.schoolId },
       data,
     });
 

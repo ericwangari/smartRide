@@ -21,6 +21,9 @@ async function main() {
       name: 'Juja Preparatory Academy',
       paybillNumber: '247247',
       smsBalance: 1450,
+      latitude: -1.1025,
+      longitude: 37.0145,
+      address: 'Juja, Kiambu County',
     },
   });
   console.log(`🏫 Created School: ${school.name} (ID: ${school.id})`);

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Building2,
   X,
@@ -14,6 +15,15 @@ import {
   AlertCircle,
 } from 'lucide-react';
 
+const LocationPickerMap = dynamic(() => import('@/components/map/LocationPickerMap'), {
+  ssr: false,
+  loading: () => (
+    <div className="h-52 bg-slate-950 border border-slate-800 rounded-2xl flex items-center justify-center text-xs text-slate-400">
+      Loading location picker map...
+    </div>
+  ),
+});
+
 interface RegisterSchoolModalProps {
   onClose: () => void;
   onSuccess: () => void;
@@ -26,6 +36,9 @@ export default function RegisterSchoolModal({
   const [name, setName] = useState('');
   const [paybillNumber, setPaybillNumber] = useState('');
   const [smsBalance, setSmsBalance] = useState('1000');
+  const [address, setAddress] = useState('');
+  const [latitude, setLatitude] = useState(-1.2864); // Default Nairobi CBD until pinned
+  const [longitude, setLongitude] = useState(36.8172);
   const [includeFirstBus, setIncludeFirstBus] = useState(true);
   const [initialBusPlate, setInitialBusPlate] = useState('');
   const [initialRouteName, setInitialRouteName] = useState('');
@@ -50,6 +63,9 @@ export default function RegisterSchoolModal({
           name,
           paybillNumber,
           smsBalance: Number(smsBalance) || 500,
+          latitude,
+          longitude,
+          address,
           ...(includeFirstBus
             ? {
                 initialBusPlate,
@@ -82,7 +98,7 @@ export default function RegisterSchoolModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
-      <div className="w-full max-w-lg bg-slate-900 border-2 border-slate-700 rounded-3xl p-6 text-white shadow-2xl relative my-8">
+      <div className="w-full max-w-2xl bg-slate-900 border-2 border-slate-700 rounded-3xl p-6 text-white shadow-2xl relative my-8 max-h-[92vh] overflow-y-auto">
         <button
           type="button"
           onClick={onClose}
@@ -98,7 +114,7 @@ export default function RegisterSchoolModal({
           <div>
             <h2 className="text-lg font-black text-white">Onboard New School Tenant</h2>
             <p className="text-xs text-slate-400">
-              Creates an isolated multi-tenant workspace with SMS wallet
+              Pin the school&apos;s campus location for maps, routes &amp; live tracking
             </p>
           </div>
         </div>
@@ -118,20 +134,38 @@ export default function RegisterSchoolModal({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="text-[11px] uppercase font-bold text-slate-400 tracking-wider block mb-1.5">
-              School Name
-            </label>
-            <div className="relative">
-              <Building2 className="w-4 h-4 text-amber-400 absolute left-3 top-3" />
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Makini School Nairobi"
-                className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl text-sm font-semibold text-white outline-none"
-              />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-[11px] uppercase font-bold text-slate-400 tracking-wider block mb-1.5">
+                School Name
+              </label>
+              <div className="relative">
+                <Building2 className="w-4 h-4 text-amber-400 absolute left-3 top-3" />
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Makini School Nairobi"
+                  className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl text-sm font-semibold text-white outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] uppercase font-bold text-slate-400 tracking-wider block mb-1.5">
+                Campus Area / Address
+              </label>
+              <div className="relative">
+                <MapPin className="w-4 h-4 text-emerald-400 absolute left-3 top-3" />
+                <input
+                  type="text"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="e.g. Ngong Rd, Kilimani"
+                  className="w-full pl-9 pr-3 py-2.5 bg-slate-950 border border-slate-700 focus:border-amber-400 rounded-xl text-sm text-white outline-none"
+                />
+              </div>
             </div>
           </div>
 
@@ -168,6 +202,22 @@ export default function RegisterSchoolModal({
                 />
               </div>
             </div>
+          </div>
+
+          {/* Interactive Campus Location Pin */}
+          <div className="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2">
+            <label className="text-[11px] uppercase font-bold text-amber-400 tracking-wider block">
+              Pin School Campus Location (Required for Fleet Maps)
+            </label>
+            <LocationPickerMap
+              latitude={latitude}
+              longitude={longitude}
+              onChange={(lat, lng) => {
+                setLatitude(lat);
+                setLongitude(lng);
+              }}
+              heightClass="h-48"
+            />
           </div>
 
           {/* Toggle First Bus Onboarding */}

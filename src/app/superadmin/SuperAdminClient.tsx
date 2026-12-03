@@ -24,6 +24,9 @@ interface SchoolSummary {
   name: string;
   paybillNumber?: string | null;
   smsBalance: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  address?: string | null;
   createdAt: string | Date;
   busCount: number;
   studentCount: number;
@@ -209,6 +212,17 @@ export default function SuperAdminClient({
                     </div>
                     <p className="text-[11px] font-mono text-slate-400 mt-0.5">
                       Tenant ID: <span className="text-amber-400">{school.id}</span>
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
+                      <MapPin className="w-3 h-3 text-emerald-400 shrink-0" />
+                      {typeof school.latitude === 'number' && typeof school.longitude === 'number' ? (
+                        <span className="font-mono text-emerald-300">
+                          {school.address ? `${school.address} • ` : ''}
+                          {school.latitude.toFixed(4)}, {school.longitude.toFixed(4)}
+                        </span>
+                      ) : (
+                        <span className="text-amber-300">Campus pin not set yet</span>
+                      )}
                     </p>
                   </div>
 

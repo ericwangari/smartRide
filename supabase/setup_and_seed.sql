@@ -16,6 +16,9 @@ CREATE TABLE schools (
     name VARCHAR(255) NOT NULL,
     paybill_number VARCHAR(50),
     sms_balance INTEGER NOT NULL DEFAULT 500,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    address VARCHAR(255),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -101,8 +104,8 @@ CREATE POLICY "public_trips" ON trips FOR ALL USING (true);
 CREATE POLICY "public_scan_logs" ON scan_logs FOR ALL USING (true);
 
 -- 4. Insert School Tenant
-INSERT INTO schools (id, name, paybill_number, sms_balance)
-VALUES ('juja-prep-academy', 'Juja Preparatory Academy', '247247', 1450);
+INSERT INTO schools (id, name, paybill_number, sms_balance, latitude, longitude, address)
+VALUES ('juja-prep-academy', 'Juja Preparatory Academy', '247247', 1450, -1.1025, 37.0145, 'Juja, Kiambu County');
 
 -- 5. Insert Buses
 INSERT INTO buses (id, school_id, plate_number, route_name, capacity, assistant_name, assistant_phone)

@@ -14,6 +14,9 @@ model School {
   name          String
   paybillNumber String?   @map("paybill_number")
   smsBalance    Int       @default(500) @map("sms_balance")
+  latitude      Float?    @map("latitude")
+  longitude     Float?    @map("longitude")
+  address       String?   @map("address")
   createdAt     DateTime  @default(now()) @map("created_at")
 
   buses         Bus[]

@@ -64,6 +64,9 @@ export default async function LiveMapPage({
     <LiveMapClient
       schoolId={school?.id || schoolId}
       schoolName={school?.name || 'School Fleet Map'}
+      schoolLat={school?.latitude ?? null}
+      schoolLng={school?.longitude ?? null}
+      schoolAddress={school?.address ?? null}
       buses={buses}
       students={students}
       scanLogs={scanLogs}

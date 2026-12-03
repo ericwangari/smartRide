@@ -94,13 +94,18 @@ export function getBusColor(busId: string, index = 0): string {
   return BUS_ROUTE_COLORS[busId] || DYNAMIC_BUS_PALETTE[index % DYNAMIC_BUS_PALETTE.length];
 }
 
-export function getBusRoutePolyline(busId: string): [number, number][] {
+export function getBusRoutePolyline(
+  busId: string,
+  schoolPoint: GeoPoint = SCHOOL_LOCATION
+): [number, number][] {
   const stages = Object.values(PICKUP_STAGE_COORDS)
     .filter((s) => s.busId === busId)
     .sort((a, b) => a.order - b.order);
 
   const coords: [number, number][] = stages.map((s) => [s.lat, s.lng]);
-  coords.push([SCHOOL_LOCATION.lat, SCHOOL_LOCATION.lng]);
+  if (coords.length > 0) {
+    coords.push([schoolPoint.lat, schoolPoint.lng]);
+  }
   return coords;
 }
 
@@ -116,17 +121,20 @@ const roadRouteCache = new Map<string, RoadRouteResult>();
  * Fetches real road-snapped driving geometry from OpenStreetMap OSRM
  * (Free, no API key required), with instant fallback to straight stage polyline.
  */
-export async function fetchRoadSnappedRoute(busId: string): Promise<RoadRouteResult> {
-  const cached = roadRouteCache.get(busId);
+export async function fetchRoadSnappedRoute(
+  busId: string,
+  schoolPoint: GeoPoint = SCHOOL_LOCATION
+): Promise<RoadRouteResult> {
+  const cacheKey = `${busId}:${schoolPoint.lat.toFixed(4)},${schoolPoint.lng.toFixed(4)}`;
+  const cached = roadRouteCache.get(cacheKey);
   if (cached) return cached;
 
-  const fallbackCoords = getBusRoutePolyline(busId);
+  const fallbackCoords = getBusRoutePolyline(busId, schoolPoint);
   if (fallbackCoords.length < 2) {
     return { coordinates: fallbackCoords };
   }
 
   try {
-    // OSRM expects lng,lat pairs separated by semicolons
     const waypoints = fallbackCoords.map(([lat, lng]) => `${lng},${lat}`).join(';');
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 3500);
@@ -143,13 +151,12 @@ export async function fetchRoadSnappedRoute(busId: string): Promise<RoadRouteRes
     const geoCoords: [number, number][] | undefined = route?.geometry?.coordinates;
 
     if (Array.isArray(geoCoords) && geoCoords.length > 0) {
-      // GeoJSON is [lng, lat] -> convert to Leaflet [lat, lng]
       const result: RoadRouteResult = {
         coordinates: geoCoords.map(([lng, lat]) => [lat, lng]),
         distanceKm: route.distance ? Math.round((route.distance / 1000) * 10) / 10 : undefined,
         durationMin: route.duration ? Math.round(route.duration / 60) : undefined,
       };
-      roadRouteCache.set(busId, result);
+      roadRouteCache.set(cacheKey, result);
       return result;
     }
   } catch {
