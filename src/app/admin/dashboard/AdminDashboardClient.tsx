@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { 
@@ -18,9 +19,11 @@ import {
   DollarSign,
   Tag,
   MapPin,
-  Maximize2
+  Maximize2,
+  Plus
 } from 'lucide-react';
 import ReplacementTagModal from '@/components/admin/ReplacementTagModal';
+import RegisterBusModal from '@/components/admin/RegisterBusModal';
 
 const FleetMap = dynamic(() => import('@/components/map/FleetMap'), {
   ssr: false,
@@ -46,7 +49,9 @@ export default function AdminDashboardClient({
   threeStrikeStudents,
   recentScans,
 }: AdminDashboardClientProps) {
+  const router = useRouter();
   const [selectedStudentForTag, setSelectedStudentForTag] = useState<any | null>(null);
+  const [showRegisterBusModal, setShowRegisterBusModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStage, setFilterStage] = useState('ALL');
   const [filterFeeStatus, setFilterFeeStatus] = useState<'ALL' | 'PAID' | 'PARTIAL' | 'ARREARS'>('ALL');
@@ -105,7 +110,15 @@ export default function AdminDashboardClient({
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowRegisterBusModal(true)}
+            className="flex items-center gap-2 px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs transition shadow-lg shadow-emerald-500/15 active:scale-95"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Register Bus &amp; Route</span>
+          </button>
           <Link
             href="/admin/map"
             className="flex items-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 font-bold rounded-xl text-xs transition active:scale-95"
@@ -499,12 +512,72 @@ export default function AdminDashboardClient({
         </div>
       </section>
 
+      {/* REGISTERED FLEET & ROUTES */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-black text-white flex items-center gap-2">
+              <Bus className="w-5 h-5 text-amber-400" />
+              <span>Registered Fleet &amp; Routes ({buses.length})</span>
+            </h2>
+            <p className="text-slate-400 text-xs">
+              Buses and routes synced to the Bus Assistant Scanner PWA and Live Map
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowRegisterBusModal(true)}
+            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 text-xs font-bold flex items-center gap-1.5 transition"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Bus / Route</span>
+          </button>
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {buses.map((bus) => (
+            <div
+              key={bus.id}
+              className="bg-slate-900 border border-slate-800 hover:border-amber-400/50 rounded-2xl p-4 space-y-3 transition"
+            >
+              <div className="flex items-center justify-between">
+                <span className="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 font-mono font-black text-xs">
+                  {bus.plateNumber}
+                </span>
+                <span className="text-[11px] font-bold text-slate-300 bg-slate-800 px-2.5 py-0.5 rounded-full">
+                  {bus._count?.students ?? 0} / {bus.capacity} seats
+                </span>
+              </div>
+              <div>
+                <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span className="truncate">{bus.routeName}</span>
+                </p>
+              </div>
+              <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                <span className="truncate">{bus.assistantName}</span>
+                <span className="font-mono text-emerald-400 text-[11px]">{bus.assistantPhone}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* Modal for Printing Smart Tag */}
       {selectedStudentForTag && (
         <ReplacementTagModal
           student={selectedStudentForTag}
           onClose={() => setSelectedStudentForTag(null)}
           onBilled={() => handleBilled(selectedStudentForTag.id)}
+        />
+      )}
+
+      {/* Modal for Registering New Bus & Route */}
+      {showRegisterBusModal && (
+        <RegisterBusModal
+          schoolId={school?.id || 'juja-prep-academy'}
+          onClose={() => setShowRegisterBusModal(false)}
+          onSuccess={() => router.refresh()}
         />
       )}
     </div>

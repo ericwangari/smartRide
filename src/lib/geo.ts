@@ -81,6 +81,19 @@ export const BUS_ROUTE_COLORS: Record<string, string> = {
   'bus-kiambu-kasarani-02': '#3b82f6', // Blue
 };
 
+const DYNAMIC_BUS_PALETTE = [
+  '#f59e0b', // Amber
+  '#3b82f6', // Blue
+  '#10b981', // Emerald
+  '#ec4899', // Pink
+  '#8b5cf6', // Violet
+  '#06b6d4', // Cyan
+];
+
+export function getBusColor(busId: string, index = 0): string {
+  return BUS_ROUTE_COLORS[busId] || DYNAMIC_BUS_PALETTE[index % DYNAMIC_BUS_PALETTE.length];
+}
+
 export function getBusRoutePolyline(busId: string): [number, number][] {
   const stages = Object.values(PICKUP_STAGE_COORDS)
     .filter((s) => s.busId === busId)

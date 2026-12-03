@@ -6,6 +6,7 @@ import {
   SCHOOL_LOCATION,
   PICKUP_STAGE_COORDS,
   BUS_ROUTE_COLORS,
+  getBusColor,
   getBusRoutePolyline,
   fetchRoadSnappedRoute,
 } from '@/lib/geo';
@@ -169,10 +170,11 @@ export default function FleetMap({
 
     const newRouteStats: Record<string, { distanceKm?: number; durationMin?: number }> = {};
 
-    for (const bus of activeBuses) {
+    for (let idx = 0; idx < activeBuses.length; idx++) {
+      const bus = activeBuses[idx];
       const roadRoute = await fetchRoadSnappedRoute(bus.id);
       const routeCoords = roadRoute.coordinates;
-      const color = BUS_ROUTE_COLORS[bus.id] || '#f59e0b';
+      const color = getBusColor(bus.id, idx);
 
       if (roadRoute.distanceKm || roadRoute.durationMin) {
         newRouteStats[bus.id] = {
@@ -205,8 +207,8 @@ export default function FleetMap({
       );
 
       const fallbackStage = getBusRoutePolyline(bus.id)[0];
-      const busLat = latestBusScan?.gpsLat ?? fallbackStage?.[0];
-      const busLng = latestBusScan?.gpsLng ?? fallbackStage?.[1];
+      const busLat = latestBusScan?.gpsLat ?? fallbackStage?.[0] ?? SCHOOL_LOCATION.lat;
+      const busLng = latestBusScan?.gpsLng ?? fallbackStage?.[1] ?? SCHOOL_LOCATION.lng;
 
       if (busLat && busLng) {
         const busIcon = L.divIcon({
