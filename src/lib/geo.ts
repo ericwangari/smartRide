@@ -90,3 +90,58 @@ export function getBusRoutePolyline(busId: string): [number, number][] {
   coords.push([SCHOOL_LOCATION.lat, SCHOOL_LOCATION.lng]);
   return coords;
 }
+
+export interface RoadRouteResult {
+  coordinates: [number, number][];
+  distanceKm?: number;
+  durationMin?: number;
+}
+
+const roadRouteCache = new Map<string, RoadRouteResult>();
+
+/**
+ * Fetches real road-snapped driving geometry from OpenStreetMap OSRM
+ * (Free, no API key required), with instant fallback to straight stage polyline.
+ */
+export async function fetchRoadSnappedRoute(busId: string): Promise<RoadRouteResult> {
+  const cached = roadRouteCache.get(busId);
+  if (cached) return cached;
+
+  const fallbackCoords = getBusRoutePolyline(busId);
+  if (fallbackCoords.length < 2) {
+    return { coordinates: fallbackCoords };
+  }
+
+  try {
+    // OSRM expects lng,lat pairs separated by semicolons
+    const waypoints = fallbackCoords.map(([lat, lng]) => `${lng},${lat}`).join(';');
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+    const res = await fetch(
+      `https://router.project-osrm.org/route/v1/driving/${waypoints}?overview=full&geometries=geojson`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timeoutId);
+
+    if (!res.ok) throw new Error('OSRM response not ok');
+    const data = await res.json();
+    const route = data?.routes?.[0];
+    const geoCoords: [number, number][] | undefined = route?.geometry?.coordinates;
+
+    if (Array.isArray(geoCoords) && geoCoords.length > 0) {
+      // GeoJSON is [lng, lat] -> convert to Leaflet [lat, lng]
+      const result: RoadRouteResult = {
+        coordinates: geoCoords.map(([lng, lat]) => [lat, lng]),
+        distanceKm: route.distance ? Math.round((route.distance / 1000) * 10) / 10 : undefined,
+        durationMin: route.duration ? Math.round(route.duration / 60) : undefined,
+      };
+      roadRouteCache.set(busId, result);
+      return result;
+    }
+  } catch {
+    // Silent fallback to straight stage polyline if offline or OSRM unavailable
+  }
+
+  return { coordinates: fallbackCoords };
+}

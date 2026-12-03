@@ -7,8 +7,9 @@ import {
   PICKUP_STAGE_COORDS,
   BUS_ROUTE_COLORS,
   getBusRoutePolyline,
+  fetchRoadSnappedRoute,
 } from '@/lib/geo';
-import { MapPin, Bus, Navigation, Layers } from 'lucide-react';
+import { MapPin, Navigation, Layers, Eye, EyeOff, Crosshair } from 'lucide-react';
 
 export interface MapBus {
   id: string;
@@ -70,7 +71,12 @@ export default function FleetMap({
   const mapInstanceRef = useRef<any>(null);
   const layerGroupRef = useRef<any>(null);
   const [mapStyle, setMapStyle] = useState<'dark' | 'street'>('dark');
+  const [showScanPins, setShowScanPins] = useState<boolean>(true);
+  const [routeStats, setRouteStats] = useState<
+    Record<string, { distanceKm?: number; durationMin?: number }>
+  >({});
   const tileLayerRef = useRef<any>(null);
+  const lastBoundsRef = useRef<[number, number][]>([]);
 
   // 1. Initialize Leaflet Map once on mount
   useEffect(() => {
@@ -157,20 +163,37 @@ export default function FleetMap({
       )
       .addTo(layerGroup);
 
-    // B. Bus Route Polylines & Live Bus Positions
+    // B. Bus Route Polylines (Road-Snapped) & Live Bus Positions
     const activeBuses =
       selectedBusId === 'ALL' ? buses : buses.filter((b) => b.id === selectedBusId);
 
+    const newRouteStats: Record<string, { distanceKm?: number; durationMin?: number }> = {};
+
     for (const bus of activeBuses) {
-      const routeCoords = getBusRoutePolyline(bus.id);
+      const roadRoute = await fetchRoadSnappedRoute(bus.id);
+      const routeCoords = roadRoute.coordinates;
       const color = BUS_ROUTE_COLORS[bus.id] || '#f59e0b';
 
+      if (roadRoute.distanceKm || roadRoute.durationMin) {
+        newRouteStats[bus.id] = {
+          distanceKm: roadRoute.distanceKm,
+          durationMin: roadRoute.durationMin,
+        };
+      }
+
       if (routeCoords.length > 1) {
+        // Outer glow line for crisp road visibility
+        L.polyline(routeCoords, {
+          color,
+          weight: 7,
+          opacity: 0.22,
+        }).addTo(layerGroup);
+
+        // Main road-snapped route line
         L.polyline(routeCoords, {
           color,
           weight: 4,
-          opacity: 0.75,
-          dashArray: '8, 8',
+          opacity: 0.9,
         }).addTo(layerGroup);
 
         routeCoords.forEach((c) => boundsPoints.push(c));
@@ -181,23 +204,29 @@ export default function FleetMap({
         (log) => log.trip?.busId === bus.id && log.gpsLat != null && log.gpsLng != null
       );
 
-      const busLat = latestBusScan?.gpsLat ?? routeCoords[0]?.[0];
-      const busLng = latestBusScan?.gpsLng ?? routeCoords[0]?.[1];
+      const fallbackStage = getBusRoutePolyline(bus.id)[0];
+      const busLat = latestBusScan?.gpsLat ?? fallbackStage?.[0];
+      const busLng = latestBusScan?.gpsLng ?? fallbackStage?.[1];
 
       if (busLat && busLng) {
         const busIcon = L.divIcon({
           className: 'shuleride-bus-icon',
-          html: `<div style="background:${color};color:#0f172a;padding:4px 10px;border-radius:10px;font-weight:900;font-size:11px;border:2px solid #0f172a;box-shadow:0 0 0 4px rgba(250,204,21,0.35),0 6px 14px rgba(0,0,0,0.6);white-space:nowrap;">🚌 ${bus.plateNumber}</div>`,
-          iconSize: [100, 28],
-          iconAnchor: [50, 14],
+          html: `<div style="background:${color};color:#0f172a;padding:5px 11px;border-radius:12px;font-weight:900;font-size:11px;border:2px solid #ffffff;box-shadow:0 0 0 5px rgba(250,204,21,0.32),0 6px 14px rgba(0,0,0,0.65);white-space:nowrap;display:inline-flex;align-items:center;gap:4px;">🚌 ${bus.plateNumber}</div>`,
+          iconSize: [108, 30],
+          iconAnchor: [54, 15],
         });
 
         L.marker([busLat, busLng], { icon: busIcon, zIndexOffset: 500 })
           .bindPopup(
-            `<div style="font-family:sans-serif;min-width:180px;">
+            `<div style="font-family:sans-serif;min-width:190px;">
               <strong style="font-size:13px;">🚌 Bus ${bus.plateNumber}</strong><br/>
               <span style="font-size:11px;color:#334155;">${bus.routeName}</span><br/>
               ${bus.assistantName ? `<span style="font-size:11px;color:#64748b;">Conductor: ${bus.assistantName}</span><br/>` : ''}
+              ${
+                roadRoute.distanceKm
+                  ? `<span style="font-size:11px;color:#0284c7;font-weight:bold;">Route: ${roadRoute.distanceKm} km (~${roadRoute.durationMin} min)</span><br/>`
+                  : ''
+              }
               <span style="font-size:10px;color:#059669;font-weight:bold;">${
                 latestBusScan
                   ? `Last scan: ${latestBusScan.student.fullName}`
@@ -208,6 +237,8 @@ export default function FleetMap({
           .addTo(layerGroup);
       }
     }
+
+    setRouteStats(newRouteStats);
 
     // C. Pickup Stage Markers
     Object.values(PICKUP_STAGE_COORDS).forEach((stage) => {
@@ -244,47 +275,51 @@ export default function FleetMap({
     });
 
     // D. GPS-Tagged Scan Log Pins
-    const filteredScans = scanLogs.filter((log) => {
-      if (log.gpsLat == null || log.gpsLng == null) return false;
-      if (selectedBusId !== 'ALL' && log.trip?.busId !== selectedBusId) return false;
-      return true;
-    });
-
-    filteredScans.forEach((log) => {
-      if (log.gpsLat == null || log.gpsLng == null) return;
-      const isManual = log.verificationMethod === 'MANUAL_ROSTER';
-      const pinColor = isManual ? '#f59e0b' : '#10b981';
-
-      const scanIcon = L.divIcon({
-        className: 'shuleride-scan-pin',
-        html: `<div style="background:${pinColor};width:14px;height:14px;border-radius:9999px;border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.6);"></div>`,
-        iconSize: [14, 14],
-        iconAnchor: [7, 7],
+    if (showScanPins) {
+      const filteredScans = scanLogs.filter((log) => {
+        if (log.gpsLat == null || log.gpsLng == null) return false;
+        if (selectedBusId !== 'ALL' && log.trip?.busId !== selectedBusId) return false;
+        return true;
       });
 
-      const timeStr = new Date(log.scannedAt).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
+      filteredScans.forEach((log) => {
+        if (log.gpsLat == null || log.gpsLng == null) return;
+        const isManual = log.verificationMethod === 'MANUAL_ROSTER';
+        const pinColor = isManual ? '#f59e0b' : '#10b981';
+
+        const scanIcon = L.divIcon({
+          className: 'shuleride-scan-pin',
+          html: `<div style="background:${pinColor};width:14px;height:14px;border-radius:9999px;border:2px solid #ffffff;box-shadow:0 2px 6px rgba(0,0,0,0.6);"></div>`,
+          iconSize: [14, 14],
+          iconAnchor: [7, 7],
+        });
+
+        const timeStr = new Date(log.scannedAt).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+
+        L.marker([log.gpsLat, log.gpsLng], { icon: scanIcon })
+          .bindPopup(
+            `<div style="font-family:sans-serif;min-width:180px;">
+              <strong style="font-size:12px;">${log.student.fullName}</strong><br/>
+              <span style="font-size:11px;color:#475569;">Adm: ${log.student.admNumber}</span><br/>
+              <span style="font-size:11px;font-weight:bold;color:${
+                log.action === 'BOARDED' ? '#059669' : '#2563eb'
+              };">${log.action}</span> at ${timeStr}<br/>
+              <span style="font-size:10px;color:${isManual ? '#d97706' : '#059669'};">
+                Method: ${log.verificationMethod}
+              </span><br/>
+              <span style="font-size:10px;color:#64748b;">GPS: ${log.gpsLat.toFixed(4)}, ${log.gpsLng.toFixed(4)}</span>
+            </div>`
+          )
+          .addTo(layerGroup);
+
+        boundsPoints.push([log.gpsLat, log.gpsLng]);
       });
+    }
 
-      L.marker([log.gpsLat, log.gpsLng], { icon: scanIcon })
-        .bindPopup(
-          `<div style="font-family:sans-serif;min-width:180px;">
-            <strong style="font-size:12px;">${log.student.fullName}</strong><br/>
-            <span style="font-size:11px;color:#475569;">Adm: ${log.student.admNumber}</span><br/>
-            <span style="font-size:11px;font-weight:bold;color:${
-              log.action === 'BOARDED' ? '#059669' : '#2563eb'
-            };">${log.action}</span> at ${timeStr}<br/>
-            <span style="font-size:10px;color:${isManual ? '#d97706' : '#059669'};">
-              Method: ${log.verificationMethod}
-            </span><br/>
-            <span style="font-size:10px;color:#64748b;">GPS: ${log.gpsLat.toFixed(4)}, ${log.gpsLng.toFixed(4)}</span>
-          </div>`
-        )
-        .addTo(layerGroup);
-
-      boundsPoints.push([log.gpsLat, log.gpsLng]);
-    });
+    lastBoundsRef.current = boundsPoints;
 
     if (boundsPoints.length > 1 && !focusedCoords) {
       map.fitBounds(boundsPoints, { padding: [36, 36], maxZoom: 14 });
@@ -294,7 +329,16 @@ export default function FleetMap({
   useEffect(() => {
     renderMarkers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buses, students, scanLogs, selectedBusId]);
+  }, [buses, students, scanLogs, selectedBusId, showScanPins]);
+
+  const handleFitAllRoutes = () => {
+    if (mapInstanceRef.current && lastBoundsRef.current.length > 1) {
+      mapInstanceRef.current.fitBounds(lastBoundsRef.current, {
+        padding: [36, 36],
+        maxZoom: 14,
+      });
+    }
+  };
 
   // 4. Fly to focused coordinates when user clicks a row or stage
   useEffect(() => {
@@ -355,6 +399,30 @@ export default function FleetMap({
             </div>
           )}
 
+          {/* Scan Pins Visibility Toggle */}
+          <button
+            type="button"
+            onClick={() => setShowScanPins((v) => !v)}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+              showScanPins
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                : 'bg-slate-800 text-slate-400 border-slate-700'
+            }`}
+          >
+            {showScanPins ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+            <span>Scan Pins</span>
+          </button>
+
+          {/* Fit All Routes */}
+          <button
+            type="button"
+            onClick={handleFitAllRoutes}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition"
+          >
+            <Crosshair className="w-3.5 h-3.5 text-amber-400" />
+            <span>Fit All</span>
+          </button>
+
           {/* Dark / Street Tile Toggle */}
           <button
             type="button"
@@ -367,11 +435,41 @@ export default function FleetMap({
         </div>
       </div>
 
-      {/* Leaflet Canvas */}
-      <div
-        ref={mapContainerRef}
-        className={`w-full ${heightClass} z-0 relative shuleride-dark-tiles`}
-      />
+      {/* Leaflet Canvas + Floating Route Telemetry Chips */}
+      <div className="relative">
+        <div
+          ref={mapContainerRef}
+          className={`w-full ${heightClass} z-0 relative shuleride-dark-tiles`}
+        />
+
+        {Object.keys(routeStats).length > 0 && (
+          <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap gap-2">
+            {buses
+              .filter((b) => routeStats[b.id])
+              .map((bus) => {
+                const stat = routeStats[bus.id];
+                const color = BUS_ROUTE_COLORS[bus.id] || '#f59e0b';
+                return (
+                  <div
+                    key={bus.id}
+                    className="pointer-events-auto bg-slate-950/90 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-1.5 text-[11px] shadow-xl flex items-center gap-2"
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: color }}
+                    />
+                    <span className="font-black text-white">{bus.plateNumber}</span>
+                    {stat.distanceKm && (
+                      <span className="text-slate-300 font-mono">
+                        {stat.distanceKm} km • ~{stat.durationMin} min
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+          </div>
+        )}
+      </div>
 
       {/* Map Legend */}
       <div className="px-4 py-2.5 bg-slate-950/90 border-t border-slate-800 flex flex-wrap items-center gap-4 text-[11px] text-slate-300">

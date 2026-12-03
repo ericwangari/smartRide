@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import TopNav from '@/components/layout/TopNav';
-import { ArrowLeft, Bus, MapPin, Navigation, Radio } from 'lucide-react';
-import { PICKUP_STAGE_COORDS, SCHOOL_LOCATION } from '@/lib/geo';
+import { ArrowLeft, Bus, MapPin, Navigation, Radio, RefreshCw, Phone } from 'lucide-react';
+import { PICKUP_STAGE_COORDS, SCHOOL_LOCATION, BUS_ROUTE_COLORS } from '@/lib/geo';
 
 const FleetMap = dynamic(() => import('@/components/map/FleetMap'), {
   ssr: false,
@@ -25,16 +25,48 @@ interface LiveMapClientProps {
 
 export default function LiveMapClient({
   schoolName,
-  buses,
-  students,
-  scanLogs,
+  buses: initialBuses,
+  students: initialStudents,
+  scanLogs: initialScanLogs,
 }: LiveMapClientProps) {
+  const [buses, setBuses] = useState(initialBuses);
+  const [students, setStudents] = useState(initialStudents);
+  const [scanLogs, setScanLogs] = useState(initialScanLogs);
   const [selectedBusId, setSelectedBusId] = useState<string>('ALL');
+  const [autoRefresh, setAutoRefresh] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [lastUpdated, setLastUpdated] = useState<string>('Just now');
   const [focusedCoords, setFocusedCoords] = useState<{
     lat: number;
     lng: number;
     key: number;
   } | null>(null);
+
+  const fetchLiveFleet = useCallback(async () => {
+    try {
+      setIsRefreshing(true);
+      const res = await fetch('/api/fleet/live?schoolId=juja-prep-academy');
+      const data = await res.json();
+      if (data.success) {
+        setBuses(data.buses);
+        setStudents(data.students);
+        setScanLogs(data.scanLogs);
+        setLastUpdated(
+          new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        );
+      }
+    } catch (err) {
+      console.warn('Live fleet poll error:', err);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const timer = setInterval(fetchLiveFleet, 10000);
+    return () => clearInterval(timer);
+  }, [autoRefresh, fetchLiveFleet]);
 
   const stages = Object.values(PICKUP_STAGE_COORDS).filter(
     (st) => selectedBusId === 'ALL' || st.busId === selectedBusId
@@ -71,7 +103,35 @@ export default function LiveMapClient({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAutoRefresh((v) => !v)}
+            className={`px-3 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition ${
+              autoRefresh
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                : 'bg-slate-800 text-slate-400 border-slate-700'
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                autoRefresh ? 'bg-emerald-400 animate-ping' : 'bg-slate-500'
+              }`}
+            />
+            <span>Live: {autoRefresh ? 'ON (10s)' : 'PAUSED'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={fetchLiveFleet}
+            disabled={isRefreshing}
+            title={`Last updated: ${lastUpdated}`}
+            className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-amber-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <span>{lastUpdated}</span>
+          </button>
+
           <button
             type="button"
             onClick={() =>
@@ -85,13 +145,6 @@ export default function LiveMapClient({
           >
             🏫 Center on School
           </button>
-          <Link
-            href="/scanner"
-            className="px-3 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black rounded-xl text-xs transition flex items-center gap-1.5"
-          >
-            <Bus className="w-4 h-4" />
-            <span>Bus Scanner</span>
-          </Link>
         </div>
       </header>
 
@@ -109,8 +162,71 @@ export default function LiveMapClient({
           />
         </div>
 
-        {/* Right Sidebar: Stages & GPS Scan Events */}
+        {/* Right Sidebar: Active Fleet, Stages & GPS Scan Events */}
         <aside className="lg:col-span-4 xl:col-span-3 space-y-4">
+          {/* Active Fleet Card */}
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-3">
+            <h2 className="text-sm font-black text-white flex items-center gap-2">
+              <Bus className="w-4 h-4 text-amber-400" />
+              <span>Active Fleet ({buses.length})</span>
+            </h2>
+            <div className="space-y-2">
+              {buses.map((bus) => {
+                const color = BUS_ROUTE_COLORS[bus.id] || '#f59e0b';
+                const busStudentsCount = students.filter((s) => s.busId === bus.id).length;
+                const latestScan = scanLogs.find(
+                  (l) => l.trip?.busId === bus.id && l.gpsLat != null && l.gpsLng != null
+                );
+
+                return (
+                  <div
+                    key={bus.id}
+                    className="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedBusId(bus.id);
+                          if (latestScan) {
+                            setFocusedCoords({
+                              lat: latestScan.gpsLat,
+                              lng: latestScan.gpsLng,
+                              key: Date.now(),
+                            });
+                          }
+                        }}
+                        className="flex items-center gap-2 text-left hover:opacity-80"
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: color }}
+                        />
+                        <span className="text-xs font-black text-white">{bus.plateNumber}</span>
+                      </button>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-amber-300">
+                        {busStudentsCount} students
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 truncate">{bus.routeName}</p>
+                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-800/80">
+                      <span className="text-slate-300 truncate">{bus.assistantName}</span>
+                      {bus.assistantPhone && (
+                        <a
+                          href={`tel:${bus.assistantPhone}`}
+                          className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300 font-bold shrink-0"
+                        >
+                          <Phone className="w-3 h-3" />
+                          <span>Call</span>
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Pickup Stages Card */}
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-3">
             <h2 className="text-sm font-black text-white flex items-center gap-2">
