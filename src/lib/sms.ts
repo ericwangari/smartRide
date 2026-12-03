@@ -1,6 +1,6 @@
 /**
  * ShuleRide Automated Parent Notification Engine
- * Formats and dispatches SMS/WhatsApp alerts to Kenyan parent phone numbers (+254...)
+ * Integrates with Africa's Talking SMS REST API and validates Kenyan E.164 phone numbers (+2547... / +2541...)
  */
 
 import type { VerificationMethod } from './types';
@@ -26,34 +26,45 @@ export interface SmsDispatchResult {
   error?: string;
 }
 
-/**
- * Normalizes Kenyan phone numbers to E.164 international format (+254...)
- * Handles 07xx, 01xx (Safaricom/Airtel new prefixes), 2547xx, +2547xx
- */
-export function normalizeKenyanPhoneNumber(phone: string): string {
-  const cleaned = phone.trim().replace(/[\s\-\(\)]/g, '');
+const KENYAN_E164_REGEX = /^\+254(7|1)\d{8}$/;
 
-  if (cleaned.startsWith('+254')) {
-    return cleaned;
-  }
-  if (cleaned.startsWith('254')) {
-    return `+${cleaned}`;
-  }
-  if (cleaned.startsWith('07') || cleaned.startsWith('01')) {
-    return `+254${cleaned.slice(1)}`;
-  }
-  return cleaned;
+/**
+ * Validates whether a phone number is a valid Kenyan mobile number in E.164 format (+2547XXXXXXXX or +2541XXXXXXXX).
+ */
+export function isValidKenyanPhoneNumber(phone: string): boolean {
+  return KENYAN_E164_REGEX.test(phone);
 }
 
 /**
- * Composes standard parent SMS alert according to Kenyan MoE/Transport safety norms
- * If logged manually, appends gentle reminder about carrying smart card tag
+ * Normalizes Kenyan phone numbers to E.164 international format (+254...)
+ * Handles 07xx, 01xx, 2547xx, +2547xx. Returns normalized string or throws if invalid when strict=true.
+ */
+export function normalizeKenyanPhoneNumber(phone: string, strict = false): string {
+  const cleaned = phone.trim().replace(/[\s\-\(\)]/g, '');
+
+  let normalized = cleaned;
+  if (cleaned.startsWith('07') || cleaned.startsWith('01')) {
+    normalized = `+254${cleaned.slice(1)}`;
+  } else if (cleaned.startsWith('254')) {
+    normalized = `+${cleaned}`;
+  }
+
+  if (strict && !KENYAN_E164_REGEX.test(normalized)) {
+    throw new Error(`Invalid Kenyan phone number: "${phone}". Expected +2547XXXXXXXX or +2541XXXXXXXX.`);
+  }
+
+  return normalized;
+}
+
+/**
+ * Composes standard parent SMS alert according to Kenyan MoE/Transport safety norms.
  */
 export function formatParentSms(payload: NotificationPayload): string {
   const time = (payload.timestamp || new Date()).toLocaleTimeString('en-KE', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: true,
+    timeZone: 'Africa/Nairobi',
   });
 
   const verb = payload.action === 'BOARDED' ? 'safely BOARDED' : 'safely ALIGHTED from';
@@ -69,7 +80,8 @@ export function formatParentSms(payload: NotificationPayload): string {
 }
 
 /**
- * Dispatch SMS Notification (integrates Africa's Talking / mock sandbox)
+ * Dispatches a real SMS via Africa's Talking REST API.
+ * Fails honestly (success: false) if credentials are missing/placeholder, phone is invalid, or API rejects.
  */
 export async function sendParentNotification(
   payload: NotificationPayload
@@ -77,18 +89,99 @@ export async function sendParentNotification(
   const formattedPhone = normalizeKenyanPhoneNumber(payload.parentPhone);
   const textMessage = formatParentSms(payload);
 
-  console.log('----------------------------------------------------');
-  console.log(`📨 [SMS DISPATCH ENGINE] Sending SMS to ${formattedPhone}`);
-  console.log(`📄 Message: "${textMessage}"`);
-  console.log('----------------------------------------------------');
+  if (!isValidKenyanPhoneNumber(formattedPhone)) {
+    return {
+      success: false,
+      recipient: formattedPhone,
+      formattedText: textMessage,
+      error: `Invalid Kenyan phone number: ${formattedPhone}`,
+    };
+  }
 
-  // Simulated provider latency
-  await new Promise((resolve) => setTimeout(resolve, 80));
+  const username = process.env.AFRICASTALKING_USERNAME?.trim();
+  const apiKey = process.env.AFRICASTALKING_API_KEY?.trim();
+  const senderId = process.env.AFRICASTALKING_SENDER_ID?.trim();
 
-  return {
-    success: true,
-    messageId: `AT-MSG-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-    recipient: formattedPhone,
-    formattedText: textMessage,
-  };
+  if (!username || !apiKey || apiKey === 'atsk_sample_key') {
+    return {
+      success: false,
+      recipient: formattedPhone,
+      formattedText: textMessage,
+      error: 'Africa\'s Talking API credentials are not configured.',
+    };
+  }
+
+  const endpoint =
+    username === 'sandbox'
+      ? 'https://api.sandbox.africastalking.com/version1/messaging'
+      : 'https://api.africastalking.com/version1/messaging';
+
+  const formParams = new URLSearchParams({
+    username,
+    to: formattedPhone,
+    message: textMessage,
+  });
+  if (senderId && username !== 'sandbox') {
+    formParams.set('from', senderId);
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/x-www-form-urlencoded',
+        apiKey,
+      },
+      body: formParams.toString(),
+      signal: controller.signal,
+    });
+
+    clearTimeout(timeoutId);
+
+    const data = await response.json().catch(() => null);
+    const recipientEntry = data?.SMSMessageData?.Recipients?.[0];
+
+    if (!response.ok || !recipientEntry) {
+      return {
+        success: false,
+        recipient: formattedPhone,
+        formattedText: textMessage,
+        error: `Africa's Talking HTTP ${response.status}: ${JSON.stringify(data)}`,
+      };
+    }
+
+    // Africa's Talking statusCode 100/101/102 indicate Sent/Queued/Success
+    const isAccepted =
+      recipientEntry.status === 'Success' ||
+      recipientEntry.statusCode === 100 ||
+      recipientEntry.statusCode === 101 ||
+      recipientEntry.statusCode === 102;
+
+    if (!isAccepted) {
+      return {
+        success: false,
+        recipient: formattedPhone,
+        formattedText: textMessage,
+        error: `Gateway rejected (${recipientEntry.statusCode}): ${recipientEntry.status}`,
+      };
+    }
+
+    return {
+      success: true,
+      messageId: recipientEntry.messageId,
+      recipient: formattedPhone,
+      formattedText: textMessage,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      recipient: formattedPhone,
+      formattedText: textMessage,
+      error: err?.message || 'Network error calling Africa\'s Talking',
+    };
+  }
 }

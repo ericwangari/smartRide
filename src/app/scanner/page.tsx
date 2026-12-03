@@ -144,6 +144,10 @@ export default function BusAssistantScannerPage() {
       const params = new URLSearchParams(window.location.search);
       const targetSchoolId = params.get('schoolId') || 'juja-prep-academy';
       const res = await fetch(`/api/buses?schoolId=${encodeURIComponent(targetSchoolId)}`);
+      if (res.status === 401 || res.status === 403) {
+        window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+        return;
+      }
       const data = await res.json();
       if (data.success && data.buses.length > 0) {
         setAvailableBuses(data.buses);

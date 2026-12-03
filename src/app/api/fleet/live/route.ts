@@ -1,16 +1,29 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireApiSession, resolveScopedSchoolId } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
+  const auth = await requireApiSession(['SUPERADMIN', 'SCHOOL_ADMIN']);
+  if (auth.errorResponse) return auth.errorResponse;
+
   try {
     const { searchParams } = new URL(request.url);
-    const schoolId = searchParams.get('schoolId') || 'juja-prep-academy';
+    const scoped = resolveScopedSchoolId(auth.session, searchParams.get('schoolId'));
+    if (scoped.errorResponse) return scoped.errorResponse;
+    if (!scoped.schoolId) {
+      return NextResponse.json(
+        { success: false, error: 'schoolId is required' },
+        { status: 400 }
+      );
+    }
+
+    const activeSchoolId = scoped.schoolId;
 
     const [buses, students, scanLogs] = await Promise.all([
       prisma.bus.findMany({
-        where: { schoolId },
+        where: { schoolId: activeSchoolId },
         include: {
           trips: {
             where: { status: 'ACTIVE' },
@@ -24,10 +37,13 @@ export async function GET(request: Request) {
         orderBy: { plateNumber: 'asc' },
       }),
       prisma.student.findMany({
-        where: { schoolId },
+        where: { schoolId: activeSchoolId },
         orderBy: [{ pickupStage: 'asc' }, { fullName: 'asc' }],
       }),
       prisma.scanLog.findMany({
+        where: {
+          trip: { schoolId: activeSchoolId },
+        },
         take: 50,
         orderBy: { scannedAt: 'desc' },
         include: {

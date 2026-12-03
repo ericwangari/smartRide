@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireApiSession, resolveScopedSchoolId } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-// GET active trip for a bus
+// GET active trip for a bus (tenant-scoped)
 export async function GET(request: Request) {
+  const auth = await requireApiSession(['SUPERADMIN', 'SCHOOL_ADMIN', 'BUS_ASSISTANT']);
+  if (auth.errorResponse) return auth.errorResponse;
+  const { session } = auth;
+
   try {
     const { searchParams } = new URL(request.url);
     const busId = searchParams.get('busId');
@@ -20,6 +25,7 @@ export async function GET(request: Request) {
       where: {
         busId,
         status: 'ACTIVE',
+        ...(session.role !== 'SUPERADMIN' ? { schoolId: session.schoolId! } : {}),
       },
       include: {
         bus: true,
@@ -48,21 +54,40 @@ export async function GET(request: Request) {
 
 // POST: Start a new trip (or return existing active trip)
 export async function POST(request: Request) {
+  const auth = await requireApiSession(['SUPERADMIN', 'SCHOOL_ADMIN', 'BUS_ASSISTANT']);
+  if (auth.errorResponse) return auth.errorResponse;
+  const { session } = auth;
+
   try {
     const body = await request.json();
-    const { schoolId, busId, tripType } = body;
+    const { schoolId: requestedSchoolId, busId, tripType } = body;
 
-    if (!schoolId || !busId || !tripType) {
+    const scoped = resolveScopedSchoolId(session, requestedSchoolId);
+    if (scoped.errorResponse) return scoped.errorResponse;
+
+    if (!busId || !tripType) {
       return NextResponse.json(
-        { success: false, error: 'Missing schoolId, busId or tripType' },
+        { success: false, error: 'Missing busId or tripType' },
         { status: 400 }
       );
     }
 
-    // Check if there is already an active trip for this bus
+    const bus = await prisma.bus.findUnique({ where: { id: busId } });
+    if (!bus) {
+      return NextResponse.json({ success: false, error: 'Bus not found' }, { status: 404 });
+    }
+
+    if (session.role !== 'SUPERADMIN' && bus.schoolId !== session.schoolId) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: bus belongs to another school.' },
+        { status: 403 }
+      );
+    }
+
     const existingActiveTrip = await prisma.trip.findFirst({
       where: {
         busId,
+        schoolId: bus.schoolId,
         status: 'ACTIVE',
       },
       include: { bus: true },
@@ -76,10 +101,9 @@ export async function POST(request: Request) {
       });
     }
 
-    // Create new active trip
     const newTrip = await prisma.trip.create({
       data: {
-        schoolId,
+        schoolId: bus.schoolId,
         busId,
         tripType,
         status: 'ACTIVE',
@@ -103,6 +127,10 @@ export async function POST(request: Request) {
 
 // PATCH: End / Complete a trip
 export async function PATCH(request: Request) {
+  const auth = await requireApiSession(['SUPERADMIN', 'SCHOOL_ADMIN', 'BUS_ASSISTANT']);
+  if (auth.errorResponse) return auth.errorResponse;
+  const { session } = auth;
+
   try {
     const body = await request.json();
     const { tripId } = body;
@@ -111,6 +139,18 @@ export async function PATCH(request: Request) {
       return NextResponse.json(
         { success: false, error: 'tripId is required' },
         { status: 400 }
+      );
+    }
+
+    const existingTrip = await prisma.trip.findUnique({ where: { id: tripId } });
+    if (!existingTrip) {
+      return NextResponse.json({ success: false, error: 'Trip not found' }, { status: 404 });
+    }
+
+    if (session.role !== 'SUPERADMIN' && existingTrip.schoolId !== session.schoolId) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: cross-tenant trip update denied.' },
+        { status: 403 }
       );
     }
 

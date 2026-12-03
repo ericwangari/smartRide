@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireApiSession } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,6 +8,10 @@ export async function GET(
   request: Request,
   { params }: { params: { id: string } }
 ) {
+  const auth = await requireApiSession(['SUPERADMIN', 'SCHOOL_ADMIN', 'BUS_ASSISTANT']);
+  if (auth.errorResponse) return auth.errorResponse;
+  const { session } = auth;
+
   try {
     const busId = params.id;
 
@@ -14,10 +19,7 @@ export async function GET(
       where: { id: busId },
       include: {
         students: {
-          orderBy: [
-            { pickupStage: 'asc' },
-            { fullName: 'asc' },
-          ],
+          orderBy: [{ pickupStage: 'asc' }, { fullName: 'asc' }],
         },
       },
     });
@@ -26,6 +28,13 @@ export async function GET(
       return NextResponse.json(
         { success: false, error: 'Bus not found' },
         { status: 404 }
+      );
+    }
+
+    if (session.role !== 'SUPERADMIN' && bus.schoolId !== session.schoolId) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: cross-tenant bus access denied.' },
+        { status: 403 }
       );
     }
 

@@ -70,6 +70,7 @@ CREATE INDEX idx_trips_status ON trips(status);
 
 CREATE TABLE scan_logs (
     id TEXT PRIMARY KEY,
+    client_uuid TEXT UNIQUE,
     trip_id TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
     student_id TEXT NOT NULL REFERENCES students(id) ON DELETE CASCADE,
     action VARCHAR(50) NOT NULL,

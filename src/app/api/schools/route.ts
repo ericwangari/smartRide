@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireApiSession } from '@/lib/auth';
 import { normalizeKenyanPhoneNumber } from '@/lib/sms';
 
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,9 @@ function slugifySchoolName(name: string): string {
 }
 
 export async function GET() {
+  const auth = await requireApiSession(['SUPERADMIN']);
+  if (auth.errorResponse) return auth.errorResponse;
+
   try {
     const schools = await prisma.school.findMany({
       include: {
@@ -60,6 +64,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireApiSession(['SUPERADMIN']);
+  if (auth.errorResponse) return auth.errorResponse;
+
   try {
     const body = await request.json();
     const {
@@ -123,6 +130,9 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const auth = await requireApiSession(['SUPERADMIN']);
+  if (auth.errorResponse) return auth.errorResponse;
+
   try {
     const body = await request.json();
     const { schoolId, addSmsCredits, paybillNumber } = body;

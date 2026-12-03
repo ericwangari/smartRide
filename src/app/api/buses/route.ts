@@ -1,16 +1,27 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireApiSession, resolveScopedSchoolId } from '@/lib/auth';
 import { normalizeKenyanPhoneNumber } from '@/lib/sms';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
+  const auth = await requireApiSession(['SUPERADMIN', 'SCHOOL_ADMIN', 'BUS_ASSISTANT']);
+  if (auth.errorResponse) return auth.errorResponse;
+
   try {
     const { searchParams } = new URL(request.url);
-    const schoolId = searchParams.get('schoolId') || 'juja-prep-academy';
+    const scoped = resolveScopedSchoolId(auth.session, searchParams.get('schoolId'));
+    if (scoped.errorResponse) return scoped.errorResponse;
+    if (!scoped.schoolId) {
+      return NextResponse.json(
+        { success: false, error: 'schoolId is required' },
+        { status: 400 }
+      );
+    }
 
     const buses = await prisma.bus.findMany({
-      where: { schoolId },
+      where: { schoolId: scoped.schoolId },
       include: {
         _count: {
           select: { students: true },
@@ -48,16 +59,28 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const auth = await requireApiSession(['SUPERADMIN', 'SCHOOL_ADMIN']);
+  if (auth.errorResponse) return auth.errorResponse;
+
   try {
     const body = await request.json();
     const {
-      schoolId = 'juja-prep-academy',
+      schoolId: requestedSchoolId,
       plateNumber,
       routeName,
       capacity = 33,
       assistantName,
       assistantPhone,
     } = body;
+
+    const scoped = resolveScopedSchoolId(auth.session, requestedSchoolId);
+    if (scoped.errorResponse) return scoped.errorResponse;
+    if (!scoped.schoolId) {
+      return NextResponse.json(
+        { success: false, error: 'schoolId is required' },
+        { status: 400 }
+      );
+    }
 
     if (!plateNumber?.trim() || !routeName?.trim() || !assistantName?.trim() || !assistantPhone?.trim()) {
       return NextResponse.json(
@@ -70,12 +93,19 @@ export async function POST(request: Request) {
     }
 
     const formattedPlate = plateNumber.trim().toUpperCase();
-    const formattedPhone = normalizeKenyanPhoneNumber(assistantPhone);
+    let formattedPhone: string;
+    try {
+      formattedPhone = normalizeKenyanPhoneNumber(assistantPhone, true);
+    } catch (phoneErr: any) {
+      return NextResponse.json(
+        { success: false, error: phoneErr.message },
+        { status: 400 }
+      );
+    }
 
-    // Check if bus plate already exists for this school
     const existing = await prisma.bus.findFirst({
       where: {
-        schoolId,
+        schoolId: scoped.schoolId,
         plateNumber: formattedPlate,
       },
     });
@@ -92,7 +122,7 @@ export async function POST(request: Request) {
 
     const newBus = await prisma.bus.create({
       data: {
-        schoolId,
+        schoolId: scoped.schoolId,
         plateNumber: formattedPlate,
         routeName: routeName.trim(),
         capacity: Number(capacity) || 33,

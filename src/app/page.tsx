@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { getServerSession } from '@/lib/auth';
 import Link from 'next/link';
 import TopNav from '@/components/layout/TopNav';
 import { 
@@ -17,6 +18,9 @@ import {
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
+  const session = await getServerSession();
+  const activeSchoolId = session?.schoolId || 'juja-prep-academy';
+
   let school: any = null;
   let allStudents: any[] = [];
   let totalStudents = 0;
@@ -27,7 +31,7 @@ export default async function HomePage() {
 
   try {
     school = await prisma.school.findFirst({
-      where: { id: 'juja-prep-academy' },
+      where: { id: activeSchoolId },
       include: {
         buses: {
           include: {
@@ -48,15 +52,20 @@ export default async function HomePage() {
       },
     });
 
-    allStudents = await prisma.student.findMany({
-      take: 10,
-      orderBy: { admNumber: 'asc' },
-    });
+    const tenantId = school?.id || activeSchoolId;
 
-    totalStudents = await prisma.student.count();
-    totalBuses = await prisma.bus.count();
-    activeTripsCount = await prisma.trip.count({ where: { status: 'ACTIVE' } });
-    totalScans = await prisma.scanLog.count();
+    [allStudents, totalStudents, totalBuses, activeTripsCount, totalScans] =
+      await Promise.all([
+        prisma.student.findMany({
+          where: { schoolId: tenantId },
+          take: 10,
+          orderBy: { admNumber: 'asc' },
+        }),
+        prisma.student.count({ where: { schoolId: tenantId } }),
+        prisma.bus.count({ where: { schoolId: tenantId } }),
+        prisma.trip.count({ where: { schoolId: tenantId, status: 'ACTIVE' } }),
+        prisma.scanLog.count({ where: { trip: { schoolId: tenantId } } }),
+      ]);
   } catch (err: any) {
     console.error('Database connection error on HomePage:', err);
     dbError = err?.message || 'Unable to connect to PostgreSQL database.';
@@ -67,6 +76,7 @@ export default async function HomePage() {
       <TopNav
         schoolName={school?.name || 'Juja Preparatory Academy'}
         smsBalance={school?.smsBalance ?? 0}
+        userRole={session?.role ?? null}
       />
 
       <main className="max-w-7xl mx-auto px-4 md:px-8 py-8 space-y-8">

@@ -63,6 +63,7 @@ export interface Trip {
 
 export interface ScanLog {
   id: string;
+  clientUuid?: string | null;
   tripId: string;
   studentId: string;
   action: ScanAction;

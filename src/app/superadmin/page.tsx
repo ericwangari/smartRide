@@ -1,10 +1,17 @@
+import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
+import { getServerSession } from '@/lib/auth';
 import TopNav from '@/components/layout/TopNav';
 import SuperAdminClient from './SuperAdminClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function SuperAdminPage() {
+  const session = await getServerSession();
+  if (!session || session.role !== 'SUPERADMIN') {
+    redirect('/login?redirect=/superadmin');
+  }
+
   let schools: any[] = [];
   let totalScans = 0;
 
@@ -45,7 +52,7 @@ export default async function SuperAdminPage() {
 
   return (
     <div className="min-h-screen text-slate-100">
-      <TopNav schoolName="Platform SuperAdmin" />
+      <TopNav schoolName="Platform SuperAdmin" userRole={session.role} />
       <main className="p-4 md:p-8 max-w-7xl mx-auto">
         <SuperAdminClient schools={schools} totalScans={totalScans} />
       </main>

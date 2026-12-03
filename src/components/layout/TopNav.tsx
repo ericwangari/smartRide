@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Bus,
   LayoutDashboard,
@@ -10,18 +10,24 @@ import {
   Sparkles,
   Home,
   Building2,
+  LogOut,
+  LogIn,
 } from 'lucide-react';
+import type { UserRole } from '@/lib/auth';
 
 interface TopNavProps {
   schoolName?: string;
   smsBalance?: number;
+  userRole?: UserRole | null;
 }
 
 export default function TopNav({
   schoolName = 'Juja Preparatory Academy',
   smsBalance,
+  userRole,
 }: TopNavProps) {
   const pathname = usePathname();
+  const router = useRouter();
 
   const navItems = [
     { href: '/', label: 'Overview', icon: Home },
@@ -29,6 +35,12 @@ export default function TopNav({
     { href: '/admin/dashboard', label: 'Admin Console', icon: LayoutDashboard },
     { href: '/admin/map', label: 'Live Fleet Map', icon: MapPin },
   ];
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.push('/login');
+    router.refresh();
+  };
 
   return (
     <nav className="no-print sticky top-0 z-40 w-full border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-xl">
@@ -90,6 +102,26 @@ export default function TopNav({
                 {smsBalance.toLocaleString()}
               </span>
             </div>
+          )}
+
+          {userRole ? (
+            <button
+              type="button"
+              onClick={handleLogout}
+              title={`Signed in as ${userRole}`}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 text-xs font-bold transition"
+            >
+              <LogOut className="w-3.5 h-3.5 text-rose-400" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 text-xs font-bold transition"
+            >
+              <LogIn className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Sign In</span>
+            </Link>
           )}
 
           <Link
