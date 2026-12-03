@@ -88,16 +88,16 @@ export default function FleetMap({
         zoomControl: true,
       });
 
-      const darkTiles = L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+      const osmTiles = L.tileLayer(
+        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         {
-          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          attribution: '&copy; OpenStreetMap contributors',
           maxZoom: 19,
         }
       );
 
-      darkTiles.addTo(map);
-      tileLayerRef.current = darkTiles;
+      osmTiles.addTo(map);
+      tileLayerRef.current = osmTiles;
 
       const layerGroup = L.layerGroup().addTo(map);
       mapInstanceRef.current = map;
@@ -119,33 +119,14 @@ export default function FleetMap({
     };
   }, []);
 
-  // 2. Switch Tile Style (Dark Mode vs OpenStreetMap Street View)
+  // 2. Toggle Dark Mode CSS filter on OpenStreetMap tiles (no API key needed)
   useEffect(() => {
-    async function updateTiles() {
-      if (!mapInstanceRef.current) return;
-      const L = (await import('leaflet')).default;
-
-      if (tileLayerRef.current) {
-        mapInstanceRef.current.removeLayer(tileLayerRef.current);
-      }
-
-      const url =
-        mapStyle === 'dark'
-          ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-          : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-
-      const attribution =
-        mapStyle === 'dark'
-          ? '&copy; OpenStreetMap &copy; CARTO'
-          : '&copy; OpenStreetMap contributors';
-
-      const newLayer = L.tileLayer(url, { attribution, maxZoom: 19 }).addTo(
-        mapInstanceRef.current
-      );
-      tileLayerRef.current = newLayer;
+    if (!mapContainerRef.current) return;
+    if (mapStyle === 'dark') {
+      mapContainerRef.current.classList.add('shuleride-dark-tiles');
+    } else {
+      mapContainerRef.current.classList.remove('shuleride-dark-tiles');
     }
-
-    updateTiles();
   }, [mapStyle]);
 
   // 3. Render Markers, Routes, Stages, and Scan Pins whenever filters/data change
@@ -162,9 +143,9 @@ export default function FleetMap({
     // A. School Marker
     const schoolIcon = L.divIcon({
       className: 'shuleride-map-icon',
-      html: `<div style="background:#facc15;color:#0f172a;padding:4px 10px;border-radius:9999px;font-weight:900;font-size:11px;border:2px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.5);white-space:nowrap;display:flex;align-items:center;gap:4px;">🏫 ${SCHOOL_LOCATION.name}</div>`,
-      iconSize: [160, 28],
-      iconAnchor: [80, 14],
+      html: `<div style="background:#facc15;color:#0f172a;padding:4px 10px;border-radius:9999px;font-weight:900;font-size:11px;border:2px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.5);white-space:nowrap;display:inline-flex;align-items:center;gap:4px;">🏫 ${SCHOOL_LOCATION.name}</div>`,
+      iconSize: [185, 28],
+      iconAnchor: [92, 26],
     });
 
     L.marker([SCHOOL_LOCATION.lat, SCHOOL_LOCATION.lng], { icon: schoolIcon })
@@ -387,7 +368,10 @@ export default function FleetMap({
       </div>
 
       {/* Leaflet Canvas */}
-      <div ref={mapContainerRef} className={`w-full ${heightClass} z-0 relative`} />
+      <div
+        ref={mapContainerRef}
+        className={`w-full ${heightClass} z-0 relative shuleride-dark-tiles`}
+      />
 
       {/* Map Legend */}
       <div className="px-4 py-2.5 bg-slate-950/90 border-t border-slate-800 flex flex-wrap items-center gap-4 text-[11px] text-slate-300">
