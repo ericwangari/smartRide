@@ -3,7 +3,12 @@ import LiveMapClient from './LiveMapClient';
 
 export const dynamic = 'force-dynamic';
 
-export default async function LiveMapPage() {
+export default async function LiveMapPage({
+  searchParams,
+}: {
+  searchParams?: { schoolId?: string };
+}) {
+  const requestedSchoolId = searchParams?.schoolId || 'juja-prep-academy';
   let school: any = null;
   let buses: any[] = [];
   let students: any[] = [];
@@ -11,10 +16,10 @@ export default async function LiveMapPage() {
 
   try {
     school = await prisma.school.findFirst({
-      where: { id: 'juja-prep-academy' },
+      where: { id: requestedSchoolId },
     });
 
-    const schoolId = school?.id || 'juja-prep-academy';
+    const schoolId = school?.id || requestedSchoolId;
 
     buses = await prisma.bus.findMany({
       where: { schoolId },
@@ -42,6 +47,7 @@ export default async function LiveMapPage() {
 
   return (
     <LiveMapClient
+      schoolId={school?.id || requestedSchoolId}
       schoolName={school?.name || 'Juja Preparatory Academy'}
       buses={buses}
       students={students}

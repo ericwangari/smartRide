@@ -9,6 +9,7 @@ import {
   Smartphone,
   Sparkles,
   Home,
+  Building2,
 } from 'lucide-react';
 
 interface TopNavProps {
@@ -24,6 +25,7 @@ export default function TopNav({
 
   const navItems = [
     { href: '/', label: 'Overview', icon: Home },
+    { href: '/superadmin', label: 'SuperAdmin', icon: Building2 },
     { href: '/admin/dashboard', label: 'Admin Console', icon: LayoutDashboard },
     { href: '/admin/map', label: 'Live Fleet Map', icon: MapPin },
   ];

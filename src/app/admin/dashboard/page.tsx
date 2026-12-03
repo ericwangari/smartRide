@@ -4,7 +4,12 @@ import TopNav from '@/components/layout/TopNav';
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminDashboardPage() {
+export default async function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams?: { schoolId?: string };
+}) {
+  const requestedSchoolId = searchParams?.schoolId || 'juja-prep-academy';
   let school: any = null;
   let buses: any[] = [];
   let students: any[] = [];
@@ -13,11 +18,13 @@ export default async function AdminDashboardPage() {
 
   try {
     school = await prisma.school.findFirst({
-      where: { id: 'juja-prep-academy' },
+      where: { id: requestedSchoolId },
     });
 
+    const activeSchoolId = school?.id || requestedSchoolId;
+
     buses = await prisma.bus.findMany({
-      where: { schoolId: school?.id || 'juja-prep-academy' },
+      where: { schoolId: activeSchoolId },
       include: {
         _count: {
           select: { students: true },
@@ -26,7 +33,7 @@ export default async function AdminDashboardPage() {
     });
 
     students = await prisma.student.findMany({
-      where: { schoolId: school?.id || 'juja-prep-academy' },
+      where: { schoolId: activeSchoolId },
       include: { bus: true },
       orderBy: [
         { pickupStage: 'asc' },

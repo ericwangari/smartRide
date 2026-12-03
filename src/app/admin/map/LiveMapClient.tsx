@@ -17,6 +17,7 @@ const FleetMap = dynamic(() => import('@/components/map/FleetMap'), {
 });
 
 interface LiveMapClientProps {
+  schoolId: string;
   schoolName: string;
   buses: any[];
   students: any[];
@@ -24,6 +25,7 @@ interface LiveMapClientProps {
 }
 
 export default function LiveMapClient({
+  schoolId,
   schoolName,
   buses: initialBuses,
   students: initialStudents,
@@ -45,7 +47,7 @@ export default function LiveMapClient({
   const fetchLiveFleet = useCallback(async () => {
     try {
       setIsRefreshing(true);
-      const res = await fetch('/api/fleet/live?schoolId=juja-prep-academy');
+      const res = await fetch(`/api/fleet/live?schoolId=${encodeURIComponent(schoolId)}`);
       const data = await res.json();
       if (data.success) {
         setBuses(data.buses);
