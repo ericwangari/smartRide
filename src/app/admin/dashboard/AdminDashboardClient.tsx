@@ -483,6 +483,13 @@ export default function AdminDashboardClient({
               ))}
             </div>
 
+            <Link
+              href={`/admin/students?schoolId=${encodeURIComponent(school?.id || 'juja-prep-academy')}`}
+              className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 transition"
+            >
+              <span>CSV Import &amp; Bulk Assign</span>
+            </Link>
+
             <button
               type="button"
               onClick={() => setShowRegisterStudentModal(true)}

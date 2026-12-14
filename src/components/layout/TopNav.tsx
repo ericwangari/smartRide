@@ -10,6 +10,7 @@ import {
   Sparkles,
   Home,
   Building2,
+  Users,
   LogOut,
   LogIn,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ export default function TopNav({
     { href: '/', label: 'Overview', icon: Home },
     { href: '/superadmin', label: 'SuperAdmin', icon: Building2 },
     { href: '/admin/dashboard', label: 'Admin Console', icon: LayoutDashboard },
+    { href: '/admin/students', label: 'Students', icon: Users },
     { href: '/admin/map', label: 'Live Fleet Map', icon: MapPin },
   ];
 

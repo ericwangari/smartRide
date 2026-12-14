@@ -228,3 +228,42 @@ export async function PATCH(request: Request) {
     );
   }
 }
+
+export async function DELETE(request: Request) {
+  const auth = await requireApiSession(['SUPERADMIN', 'SCHOOL_ADMIN']);
+  if (auth.errorResponse) return auth.errorResponse;
+  const { session } = auth;
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const studentId = searchParams.get('studentId');
+
+    if (!studentId) {
+      return NextResponse.json(
+        { success: false, error: 'studentId is required' },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.student.findUnique({ where: { id: studentId } });
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'Student not found' }, { status: 404 });
+    }
+
+    if (session.role !== 'SUPERADMIN' && existing.schoolId !== session.schoolId) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden: cross-tenant delete denied.' },
+        { status: 403 }
+      );
+    }
+
+    await prisma.student.delete({ where: { id: studentId } });
+    return NextResponse.json({ success: true, message: 'Student removed.' });
+  } catch (error) {
+    console.error('Failed to delete student:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to delete student' },
+      { status: 500 }
+    );
+  }
+}
